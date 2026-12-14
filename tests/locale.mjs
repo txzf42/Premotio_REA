@@ -80,6 +80,11 @@ try {
   await button("关闭").click();
   await page.goto(url + "?demo=second");
   await page.getByTitle("暂停", { exact: true }).first().click();
+  assert.equal(await page.locator(".library .title small").innerText(), "100");
+  await page
+    .locator(".cats")
+    .getByRole("button", { name: "51–100", exact: true })
+    .click();
   assert.equal(await page.locator(".shelf .tile").count(), 50);
   await page.locator('.track [aria-label="转场"]').first().click();
   assert.match(await page.locator(".inspector").innerText(), /交叉淡化/);

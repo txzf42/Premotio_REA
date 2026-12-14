@@ -200,7 +200,7 @@ export function MediaGrid({ items, onChange, upload, choose }) {
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
-            if (drag.current == null) return;
+            if (!onChange || drag.current == null) return;
             let a = items.slice();
             a.splice(i, 0, ...a.splice(drag.current, 1));
             onChange(a);

@@ -1,5 +1,5 @@
 import { useLocale, keywords } from "./locale";
-import React, { useRef, useEffect, useState, useMemo } from "react";
+import React, { useRef, useEffect, useState } from "react";
 import {
   Search,
   ListFilter,
@@ -9,21 +9,14 @@ import {
   ChevronUp,
   Plus,
   X,
-  Copy,
+  Ellipsis,
+  Trash2,
 } from "lucide-react";
 import { Seg, Icon, MediaGrid } from "./controls";
-import {
-  preset,
-  categories,
-  names,
-  label,
-  dimension,
-  duration,
-  total,
-  samples,
-  screens,
-} from "./model";
-import { draw, prepare } from "./renderer";
+import { preset, categories, names, label, dimension, duration } from "./model";
+import { draw, prepare, urls } from "./renderer";
+// 预设库不读取任何项目状态，演示素材与适配参数只保存在演示自己的镜头中。
+const presets = names.map((id) => preset(id));
 const thumbs = new Map();
 export function Preview({ s, strip = false, ratio = 0.75, span = 1240 }) {
   const ref = useRef(),
@@ -39,7 +32,7 @@ export function Preview({ s, strip = false, ratio = 0.75, span = 1240 }) {
       start = 0;
     const key = JSON.stringify([s, strip, ratio, canvas.width]);
     temp.height = canvas.height;
-    temp.width = Math.ceil(temp.height * ratio);
+    temp.width = strip ? Math.ceil(temp.height * ratio) : canvas.width;
     function frame(t) {
       const count = strip
         ? Math.min(40, Math.ceil(canvas.width / (canvas.height * ratio)))
@@ -114,7 +107,11 @@ export function Preview({ s, strip = false, ratio = 0.75, span = 1240 }) {
     };
   }, [s, strip, ratio, span]);
   return (
-    <canvas ref={ref} width={strip ? span : 258} height={strip ? 90 : 344} />
+    <canvas
+      ref={ref}
+      width={strip ? span : Math.min(344, Math.round(344 * ratio))}
+      height={strip ? 90 : Math.min(344, Math.round(344 / ratio))}
+    />
   );
 }
 export function Library({
@@ -132,23 +129,18 @@ export function Library({
   custom,
   delPreset,
   copyProject,
+  renameProject,
   newProject,
   close,
   steps,
   tour,
 }) {
-  const { t, cn, subtitle, family, presetLabel, projectName } = useLocale();
+  const { t, cn, subtitle, family, presetLabel } = useLocale();
   const countText = (n) =>
     cn ? n + " 套预设" : n + " preset" + (n === 1 ? "" : "s");
   const [q, search] = useState(""),
-    [cat, category] = useState("Carousels"),
-    [filter, filterBy] = useState(
-      doc.title === "UI showcase"
-        ? "UI picks"
-        : doc.title === "Presets 51–100"
-          ? "51–100"
-          : "All",
-    ),
+    [cat, category] = useState(""),
+    [filter, filterBy] = useState("All"),
     [pop, popup] = useState(false),
     [fav, star] = useState(
       JSON.parse(localStorage.stars || "[]").map((id) =>
@@ -157,16 +149,12 @@ export function Library({
     ),
     [help, helpOpen] = useState(false),
     [detail, select] = useState("");
-  const example = doc.shots[0].media.some((id) => screens.includes(id));
-  const presets = useMemo(
-    () => names.map((n) => preset(n, example ? screens : samples)),
-    [example],
-  );
   const picks = filter === "UI picks",
     second = filter === "51–100";
   const all = [...custom, ...presets];
   const filtered = all.filter((p) => {
     const id = p.title || label(p);
+    if (detail && (p.title || p.name !== detail)) return false;
     const words = id.toLowerCase() + " " + keywords(label(p));
     return (
       words.includes(q.trim().toLowerCase()) &&
@@ -189,24 +177,20 @@ export function Library({
     filterBy(next);
     popup(false);
     select("");
-    category("Carousels");
+    category("");
   };
-  const files = [
-    ...new Set([
-      ...doc.shots.flatMap((a) => a.media),
-      ...projects.flatMap((p) => p.shots.flatMap((a) => a.media)),
-    ]),
-  ];
+  // 素材库展示本机上传文件，内置样例仅在当前镜头的素材槽内显示。
+  const files =
+    tab === "Media"
+      ? [...urls.keys()].filter((id) => /^(image|video):/.test(id))
+      : [];
   return (
     <>
       <div className="tabs">
         <Seg
           value={tab}
           items={["Library", "Media", "Projects"]}
-          onChange={(v) => {
-            setTab(v);
-            select("");
-          }}
+          onChange={setTab}
         />
         <Icon className="mobile" as={X} title="Close library" onClick={close} />
       </div>
@@ -285,6 +269,17 @@ export function Library({
                 onWheel={(e) => (e.currentTarget.scrollLeft += e.deltaY)}
               >
                 <button
+                  aria-pressed={!deep && !cat}
+                  onClick={() => {
+                    resetFilter("All");
+                    search("");
+                    category("");
+                    scroll.current?.scrollTo(0, 0);
+                  }}
+                >
+                  {t("All")}
+                </button>
+                <button
                   aria-pressed={picks}
                   onClick={() => {
                     search("");
@@ -336,12 +331,7 @@ export function Library({
               );
               if (!deep && group !== "Saved")
                 list = members
-                  .map(
-                    (name) =>
-                      list.find(
-                        (p) => p.name === name && label(p) === label(s),
-                      ) || list.find((p) => p.name === name),
-                  )
+                  .map((name) => list.find((p) => p.name === name))
                   .filter(Boolean);
               return list.length ? (
                 <div key={group} data-cat={group}>
@@ -442,37 +432,17 @@ export function Library({
           />
         </div>
       ) : (
-        <div className="scroll content">
-          <button className="primary" onClick={newProject}>
-            <Plus />
-            {t("New project")}
-          </button>
-          {projects.map((p) => (
-            <div key={p.id} className="project">
-              <button onClick={() => openProject(p)}>
-                <Preview s={p.shots[0]} />
-                <div>
-                  {projectName(p)}
-                  <small>
-                    {p.shots.length}
-                    {cn ? " 个镜头" : " shots"} · {total(p.shots).toFixed(1)}
-                    {t("s")}
-                  </small>
-                </div>
-              </button>
-              <Icon
-                as={Copy}
-                title="Duplicate project"
-                onClick={() => copyProject(p)}
-              />
-              <Icon
-                as={X}
-                title="Delete project"
-                onClick={() => removeProject(p)}
-              />
-            </div>
-          ))}
-        </div>
+        <Projects
+          {...{
+            projects,
+            doc,
+            openProject,
+            newProject,
+            copyProject,
+            renameProject,
+            removeProject,
+          }}
+        />
       )}
       {tab === "Library" && !localStorage.hideHelp && (
         <div className="help">
@@ -509,6 +479,178 @@ export function Library({
           )}
         </div>
       )}
+    </>
+  );
+}
+
+// 列表仅按用户的编辑时间排序，把当前项目固定在最前，避免浏览历史改变存档。
+function Projects({
+  projects,
+  doc,
+  openProject,
+  newProject,
+  copyProject,
+  renameProject,
+  removeProject,
+}) {
+  const { t, cn, projectName } = useLocale();
+  const [query, search] = useState("");
+  const [editing, edit] = useState("");
+  const [name, setName] = useState("");
+  const list = projects
+    .filter((p) =>
+      projectName(p).toLowerCase().includes(query.trim().toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.id === doc.id) - Number(a.id === doc.id) ||
+        b.modified - a.modified,
+    );
+  const today = new Date().toDateString();
+  function date(value) {
+    if (!value) return "";
+    const d = new Date(value);
+    return new Intl.DateTimeFormat(
+      cn ? "zh-CN" : "en-GB",
+      d.toDateString() === today
+        ? { hour: "2-digit", minute: "2-digit", hour12: false }
+        : {
+            month: "short",
+            day: "numeric",
+            ...(d.getFullYear() !== new Date().getFullYear()
+              ? { year: "numeric" }
+              : {}),
+          },
+    ).format(d);
+  }
+  return (
+    <>
+      <div className="searchBox projectSearch">
+        <button className="primary" onClick={newProject}>
+          <Plus />
+          {t("New project")}
+        </button>
+        <label>
+          <Search />
+          <input
+            type="search"
+            aria-label={t("Search projects")}
+            placeholder={t("Search projects")}
+            value={query}
+            onChange={(e) => {
+              edit("");
+              search(e.target.value);
+            }}
+          />
+        </label>
+      </div>
+      <div className="scroll projectList">
+        {list.map((p) => {
+          const title = projectName(p) || t("Untitled loop");
+          const current = p.id === doc.id;
+          const expanded = editing === p.id;
+          return (
+            <div className="projectItem" key={p.id}>
+              <div
+                className="project"
+                aria-current={current ? "true" : undefined}
+              >
+                <button
+                  title={current ? t("Open now") : title}
+                  onClick={() => openProject(p)}
+                >
+                  <Preview s={p.shots[0]} ratio={p.w / p.h} />
+                  <div className="projectInfo">
+                    <strong>{title}</strong>
+                    <small>
+                      {date(p.modified)} · {p.shots.length}
+                      {cn
+                        ? " 个镜头"
+                        : p.shots.length === 1
+                          ? " shot"
+                          : " shots"}{" "}
+                      · {p.ratio}
+                    </small>
+                    {current && (
+                      <span>
+                        <Check />
+                        {t("Open now")}
+                      </span>
+                    )}
+                  </div>
+                </button>
+                <Icon
+                  as={Ellipsis}
+                  title={t("Manage project") + " · " + title}
+                  aria-expanded={expanded}
+                  onClick={() => {
+                    edit(expanded ? "" : p.id);
+                    setName(title);
+                  }}
+                />
+              </div>
+              {expanded && (
+                <form
+                  className="projectEdit"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") edit("");
+                  }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!name.trim()) return;
+                    renameProject(p, name.trim());
+                    edit("");
+                  }}
+                >
+                  <label>
+                    {t("Name")}
+                    <input
+                      autoFocus
+                      onFocus={(e) => e.target.select()}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </label>
+                  <div className="flex">
+                    <Icon
+                      as={Trash2}
+                      type="button"
+                      title={t("Delete project")}
+                      onClick={() => removeProject(p)}
+                    />
+                    <button
+                      type="button"
+                      className="line"
+                      onClick={() => copyProject(p)}
+                    >
+                      {t("Duplicate")}
+                    </button>
+                    <button
+                      type="submit"
+                      className="primary"
+                      disabled={!name.trim()}
+                    >
+                      {t("Rename")}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          );
+        })}
+        {!list.length && (
+          <p>
+            {t(
+              projects.length
+                ? "No matching projects"
+                : "Edit a shot to save your first project.",
+            )}
+          </p>
+        )}
+        <p className="deviceNote">
+          {t("Saved in this browser on this device.")}
+        </p>
+      </div>
     </>
   );
 }

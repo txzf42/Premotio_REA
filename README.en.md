@@ -10,11 +10,21 @@ Select **中** or **EN** in the top bar. On first use the studio follows your br
 
 [Chinese interface](previews/studio-zh.png) · [English interface](previews/studio-en.png)
 
+## Projects
+
+Open **Projects** or choose **Open recent** in the project menu. Search by name, start a new project, or use **…** on a card to rename, duplicate or delete it. Each card shows when it was edited, its shot count and aspect ratio. [View the project panel in Chinese](previews/projects-zh.png)
+
+- Each project gets the same 100 built-in presets grouped into 29 families. Saved presets and favorites are shared within this browser and site. Click **All** to clear filters and search.
+- **UI picks** and **51–100** are optional filters. Demo links load a timeline and create a separate project on the first edit.
+- Projects keep their own shot settings, media order and aspect ratio. Copies reference the same files and can be edited independently. **Media** lists locally imported pictures and videos. Sample artwork appears in the shot. Switching projects resets undo history. Reloading restores the last opened saved project.
+
+See the [Meoo hosting assessment and local test results (Chinese)](秒悟发布评估.md).
+
 ## Repository contents
 
 Source code, sample assets, tests, documentation and screenshots are tracked. Projects, imported media and language preferences stay in browser storage. Local video previews under `previews/` are excluded from the repository. Open the demo sequences in the running editor for live previews.
 
-Run `npm test` with Chrome installed to check both languages, persistence, search, responsive layouts and all 100 presets.
+Run `npm test` with Chrome installed to check project switching, recovery, media reuse, both languages, persistence, search, responsive layouts and all 100 presets.
 
 ## 100 editable presets
 

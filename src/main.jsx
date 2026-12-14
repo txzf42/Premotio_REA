@@ -121,7 +121,7 @@ function App() {
     window.history.replaceState(null, "", location.pathname);
     let mounted = true;
     prepare(init).then(() => {
-      if (mounted) play(true);
+      if (mounted && !session.current) play(true);
     });
     return () => {
       mounted = false;
@@ -211,33 +211,111 @@ function App() {
     customize(!ratios.includes(value.ratio));
     stamp.current = 0;
   }
-  function openProject(p) {
+  // 浏览、创建和编辑分别处理。打开旧项目不会改动更新时间，演示首次编辑后才写入。
+  const session = useRef(0);
+  function openProject(p, create = false) {
+    toggle(false);
+    setTab("Library");
+    sidebar("");
+    if (p.id === doc.id) return;
+    session.current++;
+    seeking.current++;
+    playback.current = null;
+    time.current = 0;
     past.current = [];
     future.current = [];
+    stamp.current = 0;
     index(0);
-    write(p);
-    seek(0);
     setJoin(false);
     add(false);
-    sidebar("");
-    toggle(false);
-    localStorage.active = p.id;
+    play(false);
     customize(!ratios.includes(p.ratio));
-    updated.current = true;
+    updated.current = create;
+    const existing = saved.some((a) => a.id === p.id);
+    if (existing) localStorage.active = p.id;
+    statusSet(create ? "Saving…" : existing ? "Saved" : "Not saved");
+    write(p);
+  }
+  function newProject() {
+    const p = blank();
+    const title = uniqueTitle(projectName(p));
+    if (title !== projectName(p)) Object.assign(p, { title, autoTitle: false });
+    openProject(p, true);
+  }
+  function uniqueTitle(base) {
+    const used = new Set(saved.map(projectName));
+    let title = base;
+    for (let suffix = 2; used.has(title); suffix++) title = base + " " + suffix;
+    return title;
+  }
+  function copyProject(p) {
+    openProject(
+      {
+        ...structuredClone(p),
+        id: crypto.randomUUID(),
+        autoTitle: false,
+        title: uniqueTitle(projectName(p) + (cn ? " 副本" : " copy")),
+      },
+      true,
+    );
+  }
+  function remember(p) {
+    save((old) => [p, ...old.filter((a) => a.id !== p.id)]);
+  }
+  async function renameProject(p, title) {
+    if (!title || title === projectName(p)) return;
+    const change = { title, autoTitle: false };
+    if (doc.id === p.id) {
+      update(change, true);
+      return;
+    }
+    const renamed = { ...p, ...change, modified: Date.now() };
+    try {
+      await set("project:" + p.id, renamed);
+      remember(renamed);
+    } catch {
+      notify("Save failed");
+    }
+  }
+  async function removeProject(p) {
+    if (
+      !confirm(
+        cn
+          ? "删除项目「" + projectName(p) + "」？"
+          : "Delete " + projectName(p) + "?",
+      )
+    )
+      return;
+    toggle(false);
+    try {
+      await del("project:" + p.id);
+      const remaining = saved.filter((a) => a.id !== p.id);
+      save(remaining);
+      if (localStorage.active === p.id) localStorage.removeItem("active");
+      if (doc.id === p.id) openProject(remaining[0] || blank());
+    } catch {
+      notify("Could not delete project");
+    }
   }
   useEffect(() => {
     if (!updated.current) return;
-    localStorage.active = doc.id;
+    updated.current = false;
     const p = { ...doc, modified: Date.now() };
     let active = true;
+    statusSet("Saving…");
+    // 切换项目后完成的旧写入仍更新项目列表，但不覆盖当前项目的保存提示和恢复位置。
     set("project:" + p.id, p)
       .then(() => {
+        remember(p);
         if (active) {
+          localStorage.active = p.id;
           statusSet("Saved");
-          save((old) => [p, ...old.filter((a) => a.id !== p.id)]);
         }
       })
-      .catch(() => statusSet("Save failed"));
+      .catch(() => {
+        if (active) statusSet("Save failed");
+        else notify("Save failed");
+      });
     return () => {
       active = false;
     };
@@ -447,7 +525,7 @@ function App() {
     return () => window.removeEventListener("keydown", key);
   });
   function upload(kind, i) {
-    file.current = { kind, i };
+    file.current = { kind, i, session: session.current };
     input.current.accept =
       kind === "sound"
         ? "audio/*"
@@ -458,7 +536,7 @@ function App() {
     input.current.value = "";
     input.current.click();
   }
-  async function load(files, kind, i) {
+  async function load(files, kind, i, origin = session.current) {
     try {
       const ids = [];
       for (const f of files) {
@@ -469,7 +547,7 @@ function App() {
         await set(id, f);
         ids.push(id);
       }
-      if (!ids.length) return;
+      if (!ids.length || origin !== session.current) return;
       const id = ids[0];
       if (kind === "sound") {
         let a = new Audio(url(id));
@@ -477,6 +555,7 @@ function App() {
           a.onloadedmetadata = r;
           a.onerror = j;
         });
+        if (origin !== session.current) return;
         update({ sound: id, offset: 0, soundLen: a.duration });
       } else if (kind === "logo")
         update({ logo: { id, size: 160, x: 50, y: 50, opacity: 1 } });
@@ -588,7 +667,12 @@ function App() {
         ref={input}
         type="file"
         onChange={(e) =>
-          load([...e.target.files], file.current.kind, file.current.i)
+          load(
+            [...e.target.files],
+            file.current.kind,
+            file.current.i,
+            file.current.session,
+          )
         }
       />
       {doc.sound && <audio ref={sound} loop src={url(doc.sound)} />}
@@ -617,21 +701,7 @@ function App() {
             />
             {menu && (
               <div className="popup">
-                <button onClick={() => openProject(blank())}>
-                  {t("New project")}
-                </button>
-                <button
-                  onClick={() =>
-                    openProject({
-                      ...doc,
-                      autoTitle: false,
-                      title: projectName(doc) + (cn ? " 副本" : " copy"),
-                      id: crypto.randomUUID(),
-                    })
-                  }
-                >
-                  {t("Duplicate project")}
-                </button>
+                <button onClick={newProject}>{t("New project")}</button>
                 <button
                   onClick={() => {
                     setTab("Projects");
@@ -639,8 +709,17 @@ function App() {
                     toggle(false);
                   }}
                 >
-                  {t("Projects")}
+                  {t("Open recent")}
                 </button>
+                <button onClick={() => copyProject(doc)}>
+                  {t("Duplicate project")}
+                </button>
+                {saved.some((a) => a.id === doc.id) && (
+                  <button onClick={() => removeProject(doc)}>
+                    {t("Delete project")}
+                  </button>
+                )}
+                <hr />
                 <button
                   onClick={() => {
                     openProject(demo());
@@ -793,7 +872,7 @@ function App() {
       </header>
       <aside className={"library " + (open === "left" ? "show" : "")}>
         <Library
-          key={doc.id}
+          key={doc.id + ":" + tab}
           {...{
             s,
             tab,
@@ -809,32 +888,11 @@ function App() {
             steps,
             tour: tourStart,
           }}
-          newProject={() => openProject(blank())}
-          copyProject={(p) =>
-            openProject({
-              ...p,
-              autoTitle: false,
-              title: projectName(p) + (cn ? " 副本" : " copy"),
-              id: crypto.randomUUID(),
-            })
-          }
+          {...{ newProject, copyProject, renameProject, removeProject }}
           delPreset={(p) => {
             let next = custom.filter((a) => a !== p);
             store(next);
             set("presets", next);
-          }}
-          removeProject={(p) => {
-            if (
-              confirm(
-                cn
-                  ? "删除项目「" + projectName(p) + "」？"
-                  : "Delete " + p.title + "?",
-              )
-            ) {
-              del("project:" + p.id);
-              save(saved.filter((j) => j.id !== p.id));
-              if (p.id === doc.id) openProject(blank());
-            }
           }}
         />
       </aside>
@@ -847,7 +905,8 @@ function App() {
           const id = e.dataTransfer.getData("text/plain");
           if (e.dataTransfer.files.length)
             load([...e.dataTransfer.files], "replace");
-          else if (urls.has(id) || samples.includes(id)) patch({ media: [id] });
+          else if (urls.has(id) || samples.includes(id) || screens.includes(id))
+            patch({ media: [id] });
         }}
       >
         <canvas
@@ -899,6 +958,7 @@ function App() {
       </div>
       <aside className={"inspector " + (open === "right" ? "show" : "")}>
         <Inspector
+          key={doc.id}
           {...{
             s,
             patch,

@@ -1372,3 +1372,22 @@ button.resetDot:hover::before,button.resetDot:focus-visible::before {transform:s
 @media (max-width: 360px) {
   .right > button[aria-label].primary {font-size:0; gap:0}
 }
+
+/* 项目列表使用固定缩略图边界，项目实际比例由预览独立处理。 */
+.projectSearch.searchBox {height:auto; display:grid; gap:10px}
+.projectList {padding: 6px 10px 16px}
+.projectList .project {margin: 4px 0; padding: 6px; border-radius:12px; gap:4px}
+.projectList .project:hover, .project[aria-current="true"] {background:var(--soft)}
+.projectList .project canvas {flex:none; object-fit:contain; background:#101011}
+.projectInfo {min-width:0}
+.projectInfo strong {display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.projectInfo small {font: inherit; font-size: 11px; line-height:1.45}
+.projectInfo span {display:inline-flex; align-items:center; font-size:11px; color:var(--accent); margin-top:4px; gap:3px}
+.projectEdit {padding:10px; border-radius:12px; box-shadow:var(--shadow);border:1px solid var(--border); margin:4px 0 12px}
+.projectEdit label, .projectList p {color:var(--sub); font-size:12px}
+.projectEdit input {display:block; font-size:13px; background:var(--fill); width:100%;margin:6px 0 10px; padding:8px; border-radius:7px;color:var(--ink)}
+.projectEdit .flex button:first-child {margin-right:auto;color:#d64545}
+.projectEdit .primary,.projectEdit .line {padding:0 10px}
+.projectList p {margin:16px 8px;line-height:1.5}
+.projectList .deviceNote {font-size:11px}
+.menu hr {border:0;border-top:1px solid var(--border);margin:4px}

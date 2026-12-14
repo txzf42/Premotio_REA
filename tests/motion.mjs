@@ -208,12 +208,22 @@ try {
     .getByTitle("Pause", { exact: true })
     .first()
     .click({ timeout: 6000 });
+  assert.equal(await page.locator(".library .title small").innerText(), "100");
+  await page
+    .locator(".cats")
+    .getByRole("button", { name: "51–100", exact: true })
+    .click();
   assert.equal(await page.locator(".shelf .tile").count(), 50);
   await page.goto(server.resolvedUrls.local[0] + "?demo=ui");
   await page
     .getByTitle("Pause", { exact: true })
     .first()
     .click({ timeout: 6000 });
+  assert.equal(await page.locator(".library .title small").innerText(), "100");
+  await page
+    .locator(".cats")
+    .getByRole("button", { name: "UI picks", exact: true })
+    .click();
   assert.equal(await page.locator(".shelf .tile").count(), 12);
   await search.fill("分屏");
   assert.match(await page.locator(".shelf").innerText(), /Bento 01/);
