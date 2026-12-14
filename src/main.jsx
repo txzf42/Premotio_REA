@@ -1,3 +1,4 @@
+import { LocaleProvider, LanguageSwitch, useLocale } from "./locale";
 import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { set, entries, del } from "idb-keyval";
@@ -101,6 +102,7 @@ const init = showcase
     projects[0] ||
     blank();
 function App() {
+  const { t, cn, presetLabel, projectName } = useLocale();
   const [doc, write] = useState(init),
     [saved, save] = useState(projects),
     [custom, store] = useState(db.find((a) => a[0] === "presets")?.[1] || []);
@@ -284,8 +286,13 @@ function App() {
     t = clamp(t, 0, len);
     draw(canvas.current, doc, t, playing);
     timer.current.textContent = clock(t);
-    counter.current.title =
-      "Frame " + Math.round(t * doc.fps) + " of " + Math.round(len * doc.fps);
+    counter.current.title = cn
+      ? "第 " +
+        Math.round(t * doc.fps) +
+        " 帧，共 " +
+        Math.round(len * doc.fps) +
+        " 帧"
+      : "Frame " + Math.round(t * doc.fps) + " of " + Math.round(len * doc.fps);
     cursor.current.style.left = (100 * t) / len + "%";
     const box = bar.current.parentElement;
     const left = (t / len) * trackWidth;
@@ -393,7 +400,7 @@ function App() {
       live = false;
       cancelAnimationFrame(id);
     };
-  }, [doc, playing, width, height, busy, idx]);
+  }, [doc, playing, width, height, busy, idx, cn]);
   useEffect(() => {
     const a = sound.current;
     if (!a) return;
@@ -499,7 +506,10 @@ function App() {
     update({ w, h, ratio: w + ":" + h }, true);
   };
   function savePreset() {
-    const title = prompt("Preset name", label(s) + " · " + (custom.length + 1));
+    const title = prompt(
+      t("Preset name"),
+      presetLabel(label(s)) + " · " + (custom.length + 1),
+    );
     if (!title) return;
     const {
       media,
@@ -524,7 +534,13 @@ function App() {
     play(false);
     try {
       const { encode } = await import("./export");
-      await encode(doc, res, fmt, progress, cancel);
+      await encode(
+        { ...doc, title: projectName(doc) },
+        res,
+        fmt,
+        progress,
+        cancel,
+      );
       if (!cancel.current) {
         done(3);
         show("");
@@ -602,18 +618,19 @@ function App() {
             {menu && (
               <div className="popup">
                 <button onClick={() => openProject(blank())}>
-                  New project
+                  {t("New project")}
                 </button>
                 <button
                   onClick={() =>
                     openProject({
                       ...doc,
-                      title: doc.title + " copy",
+                      autoTitle: false,
+                      title: projectName(doc) + (cn ? " 副本" : " copy"),
                       id: crypto.randomUUID(),
                     })
                   }
                 >
-                  Duplicate project
+                  {t("Duplicate project")}
                 </button>
                 <button
                   onClick={() => {
@@ -622,7 +639,7 @@ function App() {
                     toggle(false);
                   }}
                 >
-                  Projects
+                  {t("Projects")}
                 </button>
                 <button
                   onClick={() => {
@@ -630,7 +647,7 @@ function App() {
                     play(true);
                   }}
                 >
-                  Play original 10
+                  {t("Play original 10")}
                 </button>
                 <button
                   onClick={() => {
@@ -638,7 +655,7 @@ function App() {
                     play(true);
                   }}
                 >
-                  Play UI picks
+                  {t("Play UI picks")}
                 </button>
                 <button
                   onClick={() => {
@@ -646,7 +663,7 @@ function App() {
                     play(true);
                   }}
                 >
-                  Play first 50 presets
+                  {t("Play first 50 presets")}
                 </button>
                 <button
                   onClick={() => {
@@ -654,7 +671,7 @@ function App() {
                     play(true);
                   }}
                 >
-                  Play presets 51–100
+                  {t("Play presets 51–100")}
                 </button>
                 <button
                   onClick={() => {
@@ -662,18 +679,20 @@ function App() {
                     play(true);
                   }}
                 >
-                  Play all 100 presets
+                  {t("Play all 100 presets")}
                 </button>
-                <button onClick={tourStart}>Getting started</button>
+                <button onClick={tourStart}>{t("Getting started")}</button>
               </div>
             )}
           </div>
           <input
-            aria-label="Project name"
-            value={doc.title}
-            onChange={(e) => update({ title: e.target.value })}
+            aria-label={t("Project name")}
+            value={projectName(doc)}
+            onChange={(e) =>
+              update({ title: e.target.value, autoTitle: false })
+            }
           />
-          <small className="saved">{status}</small>
+          <small className="saved">{t(status)}</small>
         </div>
         <div className="center">
           <Seg
@@ -689,9 +708,9 @@ function App() {
             <div className="custom">
               {["w", "h"].map((k) => (
                 <label key={k}>
-                  {k.toUpperCase()}
+                  {cn ? (k === "w" ? "宽" : "高") : k.toUpperCase()}
                   <input
-                    aria-label={k}
+                    aria-label={t(k === "w" ? "Width" : "Height")}
                     type="number"
                     min={1}
                     max={8192}
@@ -719,7 +738,7 @@ function App() {
             value={doc.fps}
             onChange={(fps) => update({ fps })}
           />
-          <small>FPS</small>
+          <small>{t("FPS")}</small>
         </div>
         <div className="right">
           <Icon
@@ -748,6 +767,7 @@ function App() {
               localStorage.theme = dark ? "light" : "dark";
             }}
           />
+          <LanguageSwitch />
           <Icon
             title="Export"
             className="primary"
@@ -757,17 +777,17 @@ function App() {
               show("Export");
             }}
           >
-            Export
+            {t("Export")}
           </Icon>
           <button
             className="line local"
-            title={status}
+            title={t(status)}
             onClick={() => {
               setTab("Projects");
               sidebar("left");
             }}
           >
-            Local
+            {t("Local")}
           </button>
         </div>
       </header>
@@ -793,7 +813,8 @@ function App() {
           copyProject={(p) =>
             openProject({
               ...p,
-              title: p.title + " copy",
+              autoTitle: false,
+              title: projectName(p) + (cn ? " 副本" : " copy"),
               id: crypto.randomUUID(),
             })
           }
@@ -803,7 +824,13 @@ function App() {
             set("presets", next);
           }}
           removeProject={(p) => {
-            if (confirm("Delete " + p.title + "?")) {
+            if (
+              confirm(
+                cn
+                  ? "删除项目「" + projectName(p) + "」？"
+                  : "Delete " + p.title + "?",
+              )
+            ) {
               del("project:" + p.id);
               save(saved.filter((j) => j.id !== p.id));
               if (p.id === doc.id) openProject(blank());
@@ -861,12 +888,12 @@ function App() {
         />
         {!s.media.length && (
           <button className="hint" onClick={() => upload("replace")}>
-            Add your pictures
+            {t("Add your pictures")}
           </button>
         )}
         {adding && (
           <button className="hint" onClick={() => add(false)}>
-            Pick a preset for the new shot <X />
+            {t("Pick a preset for the new shot")} <X />
           </button>
         )}
       </div>
@@ -935,7 +962,7 @@ function App() {
                 sidebar("left");
               }}
             >
-              Shot
+              {t("Shot")}
             </Icon>
             <Icon
               className="mobile"
@@ -974,7 +1001,8 @@ function App() {
                     key={i}
                     style={{ left: (100 * i * ticks) / len + "%" }}
                   >
-                    {+(i * ticks).toFixed(2)}s
+                    {+(i * ticks).toFixed(2)}
+                    {t("s")}
                   </small>
                 ),
               )}
@@ -988,7 +1016,12 @@ function App() {
                 >
                   <div
                     className="clip"
-                    title={label(a) + " · " + duration(a).toFixed(2) + "s"}
+                    title={
+                      presetLabel(label(a)) +
+                      " · " +
+                      duration(a).toFixed(2) +
+                      t("s")
+                    }
                     draggable
                     onDragStart={() => (dragShot.current = i)}
                     onDragOver={(e) => e.preventDefault()}
@@ -1017,8 +1050,11 @@ function App() {
                         Math.round(((trackWidth * duration(a)) / len) * 1.9),
                       )}
                     />
-                    <strong>{label(a)}</strong>
-                    <small>{duration(a).toFixed(2)}s</small>
+                    <strong>{presetLabel(label(a))}</strong>
+                    <small>
+                      {duration(a).toFixed(2)}
+                      {t("s")}
+                    </small>
                     {doc.shots.length > 1 && (
                       <Icon
                         as={X}
@@ -1033,8 +1069,8 @@ function App() {
                   {i > 0 && (
                     <button
                       className="join"
-                      aria-label="Transition"
-                      title="Transition"
+                      aria-label={t("Transition")}
+                      title={t("Transition")}
                       onClick={() => {
                         seek(start(i));
                         index(i);
@@ -1099,14 +1135,16 @@ function App() {
             <Row
               name={
                 <h2>
-                  {modal === "Tour"
-                    ? [
-                        "Loops from your pictures",
-                        "Pick a look",
-                        "Make it yours",
-                        "Export a loop",
-                      ][page]
-                    : modal}
+                  {t(
+                    modal === "Tour"
+                      ? [
+                          "Loops from your pictures",
+                          "Pick a look",
+                          "Make it yours",
+                          "Export a loop",
+                        ][page]
+                      : modal,
+                  )}
                 </h2>
               }
             >
@@ -1124,7 +1162,7 @@ function App() {
                 "Undo / Redo": "⌘ Z / ⌘ ⇧ Z",
               }).map(([a, b]) => (
                 <Row key={a} name={a}>
-                  {b}
+                  {t(b)}
                 </Row>
               ))}
             {modal === "Trim" && (
@@ -1153,30 +1191,30 @@ function App() {
                     seek(current);
                   }}
                 >
-                  Done
+                  {t("Done")}
                 </button>
               </>
             )}
             {modal === "Tour" && (
               <>
                 <p>
-                  {
+                  {t(
                     [
                       "Turn your pictures into a seamless motion loop.",
                       "Hover over a preset to preview it, then click to apply.",
                       "Drop media onto the stage. Drag the sliders or edit the camera route.",
                       "Choose a format and frame rate. Your browser encodes the movie locally.",
-                    ][page]
-                  }
+                    ][page],
+                  )}
                 </p>
                 <button
                   className="primary"
                   onClick={() => (page === 3 ? show("") : tour(page + 1))}
                 >
-                  {page === 3 ? "Done" : "Next"}
+                  {t(page === 3 ? "Done" : "Next")}
                 </button>
                 <button className="line" onClick={() => upload("replace")}>
-                  Start with my pictures
+                  {t("Start with my pictures")}
                 </button>
               </>
             )}
@@ -1225,10 +1263,11 @@ function App() {
                           Math.round((res * v) / Math.min(doc.w, doc.h) / 2),
                       )
                       .join(" × ")}{" "}
-                    · {len.toFixed(2)}s · Rendered locally
+                    · {len.toFixed(2)}
+                    {t("s")} · {t("Rendered locally")}
                   </p>
                   <button className="primary" onClick={exportVideo}>
-                    Export {fmt}
+                    {t("Export")} {fmt}
                   </button>
                 </>
               ) : (
@@ -1238,15 +1277,19 @@ function App() {
                     className="line"
                     onClick={() => (cancel.current = true)}
                   >
-                    Cancel · {Math.round(busy * 100)}%
+                    {t("Cancel")} · {Math.round(busy * 100)}%
                   </button>
                 </>
               ))}
           </div>
         </div>
       )}
-      {msg && <div className="toast">{msg}</div>}
+      {msg && <div className="toast">{t(msg)}</div>}
     </main>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <LocaleProvider>
+    <App />
+  </LocaleProvider>,
+);

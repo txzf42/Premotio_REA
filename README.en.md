@@ -4,6 +4,18 @@
 
 On macOS, double-click `启动工作台.command`. Keep the terminal window open. Alternatively install with `npm ci`, run `npm run dev -- --host 127.0.0.1 --port 5180`, and build with `npm run build`. Use a modern Chromium browser with WebGL 2 and WebCodecs.
 
+## Language
+
+Select **中** or **EN** in the top bar. On first use the studio follows your browser language, then remembers your choice locally. Switching preserves edits, custom names, media, text layers and motion values. Search works across languages, including “横向弧墙”, “Wall 01” and “Side arc”.
+
+[Chinese interface](previews/studio-zh.png) · [English interface](previews/studio-en.png)
+
+## Repository contents
+
+Source code, sample assets, tests, documentation and screenshots are tracked. Projects, imported media and language preferences stay in browser storage. Local video previews under `previews/` are excluded from the repository. Open the demo sequences in the running editor for live previews.
+
+Run `npm test` with Chrome installed to check both languages, persistence, search, responsive layouts and all 100 presets.
+
 ## 100 editable presets
 
 The first two batches cover 29 families across all nine categories. See the [plan](复刻计划.md), [second batch comparison](第二批对照.csv) and [ranked list](复刻排期.csv). A further 213 of the 313 numbered presets remain on the schedule.

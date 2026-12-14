@@ -1,3 +1,4 @@
+import { useLocale } from "./locale";
 import { catalog, localFonts } from "./fonts";
 import React, { useState, useRef } from "react";
 import {
@@ -28,67 +29,76 @@ import {
 } from "./model";
 import { url } from "./renderer";
 export function Icon({ as: I, title, onClick, children, ...props }) {
+  const { t } = useLocale();
   return (
-    <button title={title} aria-label={title} onClick={onClick} {...props}>
+    <button title={t(title)} aria-label={t(title)} onClick={onClick} {...props}>
       <I size={15} />
       {children}
     </button>
   );
 }
 export function Seg({ items, value, onChange }) {
+  const { t } = useLocale();
   return (
     <div className="seg">
       {items.map((a) => (
         <button key={a} aria-pressed={value === a} onClick={() => onChange(a)}>
-          {a}
+          {t(a)}
         </button>
       ))}
     </div>
   );
 }
 export function Row({ name, children }) {
+  const { t } = useLocale();
   return (
     <div className="row">
-      <span>{name}</span>
+      <span>{t(name)}</span>
       {children}
     </div>
   );
 }
 export function Select({ name, items, value, set }) {
+  const { t } = useLocale();
   return (
     <select
-      aria-label={name}
+      aria-label={t(name)}
       value={value}
       onChange={(e) => set(e.target.value)}
     >
       {items.map((a) => (
-        <option key={a}>{a}</option>
+        <option key={a} value={a}>
+          {t(a)}
+        </option>
       ))}
     </select>
   );
 }
 export function Switch({ value, set, name }) {
+  const { t } = useLocale();
   return (
     <button
       role="switch"
-      aria-label={name}
+      aria-label={t(name)}
       aria-checked={!!value}
       onClick={() => set(!value)}
     />
   );
 }
 export function Color({ value, set, name, dot }) {
+  const { t } = useLocale();
   return (
     <Row
       name={
         <>
           {dot}
-          {name}
+          {t(name)}
         </>
       }
     >
       <label className="color">
         <input
+          aria-label={t(name)}
           type="color"
           value={value}
           onChange={(e) => set(e.target.value)}
@@ -108,6 +118,9 @@ export function Slider({
   dot,
   unit = "",
 }) {
+  const { t, cn } = useLocale();
+  const caption =
+    cn && name === "In" ? "入点" : cn && name === "Out" ? "出点" : t(name);
   const [edit, editing] = useState(false),
     digits = step === 0.01 ? 2 : step === 0.1 ? 1 : 0;
   return (
@@ -115,10 +128,10 @@ export function Slider({
       <i style={{ width: 9 + 89 * clamp((value - min) / (max - min)) + "%" }} />
       <span>
         {dot}
-        {name}
+        {caption}
       </span>
       <input
-        aria-label={name}
+        aria-label={caption}
         type="range"
         min={min}
         max={max}
@@ -149,13 +162,14 @@ export function Slider({
       ) : (
         <b onClick={() => editing(true)}>
           {value.toFixed(digits)}
-          {unit}
+          {t(unit)}
         </b>
       )}
     </div>
   );
 }
 function Fold({ name, open, children }) {
+  const { t } = useLocale();
   const [show, toggle] = useState(open);
   return (
     <section>
@@ -164,7 +178,7 @@ function Fold({ name, open, children }) {
         className="fold"
         onClick={() => toggle(!show)}
       >
-        {name}
+        {t(name)}
         {show ? <ChevronDown /> : <ChevronRight />}
       </button>
       {show && <div className="fields">{children}</div>}
@@ -218,10 +232,14 @@ export function MediaGrid({ items, onChange, upload, choose }) {
   );
 }
 function Route({ route, set, dot }) {
+  const { t, cn } = useLocale();
   const xy = (i) => [(i % 7) * 10 + 5, Math.floor(i / 7) * 10 + 5];
   return (
     <>
-      <span>{dot}Camera route</span>
+      <span>
+        {dot}
+        {t("Camera route")}
+      </span>
       <div className="route">
         {Array.from({ length: 49 }, (_, i) => (
           <button
@@ -248,8 +266,8 @@ function Route({ route, set, dot }) {
           />
         </svg>
       </div>
-      <Row name={route.length + " stops"}>
-        <button onClick={() => set([])}>Start over</button>
+      <Row name={route.length + (cn ? " 个停靠点" : " stops")}>
+        <button onClick={() => set([])}>{t("Start over")}</button>
       </Row>
     </>
   );
@@ -341,6 +359,7 @@ export function Inspector({
   changeText,
   close,
 }) {
+  const { t, cn, presetLabel, family } = useLocale();
   const base = React.useMemo(
     () => initialPreset(s),
     [s.name, s.presetId, s.fittedDemo, s.initial, s.media],
@@ -393,8 +412,8 @@ export function Inspector({
       <button
         type="button"
         className="resetDot"
-        title={"Reset " + name}
-        aria-label={"Reset " + name}
+        title={(cn ? "重置" : "Reset ") + t(name)}
+        aria-label={(cn ? "重置" : "Reset ") + t(name)}
         onPointerDown={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
         onClick={reset}
@@ -420,7 +439,7 @@ export function Inspector({
           <React.Fragment key={k}>
             <span>
               {resetDot(k)}
-              {k}
+              {t(k)}
             </span>
             <div className="nums">
               {v.slice(0, s.Lanes).map((x, i) => (
@@ -541,13 +560,15 @@ export function Inspector({
           name={
             <>
               {resetDot(k)}
-              {k === "Distortion"
-                ? "Effect"
-                : k === "Polarity"
-                  ? "Direction"
-                  : k === "Background"
-                    ? ""
-                    : k}
+              {t(
+                k === "Distortion"
+                  ? "Effect"
+                  : k === "Polarity"
+                    ? "Direction"
+                    : k === "Background"
+                      ? ""
+                      : k,
+              )}
             </>
           }
         >
@@ -575,8 +596,8 @@ export function Inspector({
       <>
         <div className="panelHead">
           <div>
-            <h2>Transition</h2>
-            {label(doc.shots[idx - 1])} → {label(s)}
+            <h2>{t("Transition")}</h2>
+            {presetLabel(label(doc.shots[idx - 1]))} → {presetLabel(label(s))}
           </div>
           <Icon as={X} title="Close" onClick={() => setJoin(false)} />
         </div>
@@ -589,7 +610,7 @@ export function Inspector({
                   key={k}
                   onClick={() => patch({ join: k })}
                 >
-                  {k}
+                  {t(k)}
                 </button>
               ))}
             </div>
@@ -616,10 +637,10 @@ export function Inspector({
                 })
               }
             >
-              Apply to all joins
+              {t("Apply to all joins")}
             </button>
             <button className="primary" onClick={preview}>
-              Preview
+              {t("Preview")}
             </button>
           </Fold>
         </div>
@@ -631,9 +652,11 @@ export function Inspector({
       <div className="panelHead">
         <div>
           <h2>
-            {n} <small>{dimension(n)}</small>
+            {family(n)} <small>{t(dimension(n))}</small>
           </h2>
-          {label(s)}, {customized ? "customized" : "as the preset"}
+          {presetLabel(label(s))}
+          {cn ? " · " : ", "}
+          {t(customized ? "customized" : "as the preset")}
         </div>
         <Icon
           as={RotateCcw}
@@ -679,15 +702,25 @@ export function Inspector({
                 !(n === "Track" && s.Track === "Mobius" && k === "Hold"),
             )
             .map(field)}
-          <Row name={<>{resetDot("Trim", "from", "tail")}Trim</>}>
+          <Row
+            name={
+              <>
+                {resetDot("Trim", "from", "tail")}
+                {t("Trim")}
+              </>
+            }
+          >
             <button onClick={trim}>
-              {s.from.toFixed(2)}–{(s.Duration - s.tail).toFixed(2)} s
+              {s.from.toFixed(2)}–{(s.Duration - s.tail).toFixed(2)} {t("s")}
             </button>
           </Row>
         </Fold>
         <Fold name="Easing">
           {(changed("Ease") || changed("curve")) && (
-            <span>{resetDot("Easing", "Ease", "curve")}Easing</span>
+            <span>
+              {resetDot("Easing", "Ease", "curve")}
+              {t("Easing")}
+            </span>
           )}
           <Curve s={s} patch={patch} />
         </Fold>
@@ -717,7 +750,7 @@ export function Inspector({
           {s.Background === "Media" ? (
             <button className="line" onClick={() => upload("bg")}>
               <Upload />
-              Choose image
+              {t("Choose image")}
             </button>
           ) : (
             <Color
@@ -745,7 +778,7 @@ export function Inspector({
           <div className="flex">
             <button className="line" onClick={() => upload("logo")}>
               <Image />
-              Logo
+              {t("Logo")}
             </button>
             <button
               className="line"
@@ -754,7 +787,7 @@ export function Inspector({
                   texts: [
                     ...doc.texts,
                     {
-                      text: "New season",
+                      text: t("New season"),
                       font: "Inter Variable",
                       size: 90,
                       weight: 600,
@@ -770,14 +803,14 @@ export function Inspector({
               }
             >
               <Type />
-              Text
+              {t("Text")}
             </button>
           </div>
           {doc.texts.map((l, i) => {
             const edit = (p) => changeText(i, p);
             return (
               <div className="fields overlay" key={i}>
-                <Row name={"Text " + (i + 1)}>
+                <Row name={t("Text") + " " + (i + 1)}>
                   <Icon
                     as={X}
                     title="Delete text"
@@ -864,13 +897,13 @@ export function Inspector({
             </>
           )}
           <small>
-            A logo sits above every shot. Each text has its own clip.
+            {t("A logo sits above every shot. Each text has its own clip.")}
           </small>
         </Fold>
         <Fold name="Sound" open>
           {doc.sound ? (
             <>
-              <Row name={doc.sound.split(":").pop()}>
+              <Row name={<>{doc.sound.split(":").pop()}</>}>
                 <Icon
                   as={X}
                   title="Remove sound"
@@ -895,7 +928,7 @@ export function Inspector({
             </>
           ) : (
             <button className="line" onClick={() => upload("sound")}>
-              <Music /> Add sound
+              <Music /> {t("Add sound")}
             </button>
           )}
         </Fold>
@@ -905,6 +938,7 @@ export function Inspector({
 }
 
 function FontPicker({ value, set }) {
+  const { t } = useLocale();
   const [fonts, fill] = useState([]),
     [q, search] = useState(value),
     [open, toggle] = useState(false);
@@ -918,9 +952,9 @@ function FontPicker({ value, set }) {
   return (
     <div className="font">
       <input
-        aria-label="Font"
+        aria-label={t("Font")}
         value={q}
-        placeholder="Search fonts"
+        placeholder={t("Search fonts")}
         onChange={(e) => search(e.target.value)}
         onFocus={() => {
           search("");

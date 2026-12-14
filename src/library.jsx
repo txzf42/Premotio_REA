@@ -1,3 +1,4 @@
+import { useLocale, keywords } from "./locale";
 import React, { useRef, useEffect, useState, useMemo } from "react";
 import {
   Search,
@@ -15,7 +16,6 @@ import {
   preset,
   categories,
   names,
-  catalog,
   label,
   dimension,
   duration,
@@ -137,6 +137,9 @@ export function Library({
   steps,
   tour,
 }) {
+  const { t, cn, subtitle, family, presetLabel, projectName } = useLocale();
+  const countText = (n) =>
+    cn ? n + " 套预设" : n + " preset" + (n === 1 ? "" : "s");
   const [q, search] = useState(""),
     [cat, category] = useState("Carousels"),
     [filter, filterBy] = useState(
@@ -164,7 +167,7 @@ export function Library({
   const all = [...custom, ...presets];
   const filtered = all.filter((p) => {
     const id = p.title || label(p);
-    const words = [id, ...(catalog[label(p)] || [])].join(" ").toLowerCase();
+    const words = id.toLowerCase() + " " + keywords(label(p));
     return (
       words.includes(q.trim().toLowerCase()) &&
       (filter === "All" ||
@@ -208,7 +211,7 @@ export function Library({
         <Icon className="mobile" as={X} title="Close library" onClick={close} />
       </div>
       <div className="title">
-        <h2>{tab}</h2>
+        <h2>{t(tab)}</h2>
         <small>
           {tab === "Library"
             ? filtered.length
@@ -225,7 +228,7 @@ export function Library({
                 <Search />
                 <input
                   type="search"
-                  placeholder="Search presets"
+                  placeholder={t("Search presets")}
                   value={q}
                   onChange={(e) => {
                     select("");
@@ -252,12 +255,12 @@ export function Library({
                   "3D",
                 ].map((f) => (
                   <button
-                    key={f}
+                    key={t(f)}
                     onClick={() => {
                       resetFilter(f);
                     }}
                   >
-                    {f}
+                    {t(f)}
                     {filter === f && <Check />}
                   </button>
                 ))}
@@ -267,11 +270,13 @@ export function Library({
               <div className="back">
                 <button onClick={() => select("")}>
                   <ArrowLeft />
-                  {detail}
+                  {family(detail)}
                 </button>
                 <small>
-                  {filtered.filter((p) => !p.title && p.name === detail).length}{" "}
-                  presets
+                  {countText(
+                    filtered.filter((p) => !p.title && p.name === detail)
+                      .length,
+                  )}
                 </small>
               </div>
             ) : (
@@ -286,7 +291,7 @@ export function Library({
                     resetFilter(picks ? "All" : "UI picks");
                   }}
                 >
-                  UI picks
+                  {t("UI picks")}
                 </button>
                 <button
                   aria-pressed={second}
@@ -318,7 +323,7 @@ export function Library({
                       );
                     }}
                   >
-                    {a}
+                    {t(a)}
                   </button>
                 ))}
               </div>
@@ -340,7 +345,7 @@ export function Library({
                   .filter(Boolean);
               return list.length ? (
                 <div key={group} data-cat={group}>
-                  {!detail && <h4>{group}</h4>}
+                  {!detail && <h4>{t(group)}</h4>}
                   <div className="tiles">
                     {list.map((p) => {
                       const id = p.title || label(p),
@@ -368,26 +373,31 @@ export function Library({
                             <Preview s={p} />
                             {current && (
                               <span className="badge">
-                                <Check /> In use
+                                <Check /> {t("In use")}
                               </span>
                             )}
                             <strong>
-                              {p.title || (direct ? label(p) : p.name)}
+                              {p.title ||
+                                (direct ? presetLabel(id) : family(p.name))}
                             </strong>
                             <span>
                               {direct
-                                ? (catalog[id]?.[0]
-                                    ? catalog[id][0] + " · "
+                                ? (!p.title && subtitle(id)
+                                    ? subtitle(id) + " · "
                                     : "") +
                                   p.Duration +
-                                  "s"
-                                : count + " preset" + (count === 1 ? "" : "s")}
+                                  t("s")
+                                : countText(count)}
                             </span>
                           </button>
                           {direct && (
                             <Icon
                               title={
-                                p.title ? "Remove saved preset" : "Favorite"
+                                p.title
+                                  ? "Remove saved preset"
+                                  : fav.includes(id)
+                                    ? "Unfavorite"
+                                    : "Favorite"
                               }
                               className={
                                 "star " + (fav.includes(id) ? "on" : "")
@@ -410,21 +420,21 @@ export function Library({
                 </div>
               ) : null;
             })}
-            {!filtered.length && <p>No matching presets</p>}
+            {!filtered.length && <p>{t("No matching presets")}</p>}
           </div>
         </>
       ) : tab === "Media" ? (
         <div className="scroll content">
           <button className="primary" onClick={() => upload("replace")}>
-            Upload media
+            {t("Upload media")}
           </button>
-          <p>Choose a picture to add it to this shot.</p>
+          <p>{t("Choose a picture to add it to this shot.")}</p>
           <MediaGrid
             items={files}
             choose={(id) => patch({ media: [...s.media, id] })}
             upload={() => upload("media")}
           />
-          <h4>IN THIS SHOT</h4>
+          <h4>{t("IN THIS SHOT")}</h4>
           <MediaGrid
             items={s.media}
             upload={(i) => upload("media", i)}
@@ -435,16 +445,18 @@ export function Library({
         <div className="scroll content">
           <button className="primary" onClick={newProject}>
             <Plus />
-            New project
+            {t("New project")}
           </button>
           {projects.map((p) => (
             <div key={p.id} className="project">
               <button onClick={() => openProject(p)}>
                 <Preview s={p.shots[0]} />
                 <div>
-                  {p.title}
+                  {projectName(p)}
                   <small>
-                    {p.shots.length} shots · {total(p.shots).toFixed(1)}s
+                    {p.shots.length}
+                    {cn ? " 个镜头" : " shots"} · {total(p.shots).toFixed(1)}
+                    {t("s")}
                   </small>
                 </div>
               </button>
@@ -465,12 +477,16 @@ export function Library({
       {tab === "Library" && !localStorage.hideHelp && (
         <div className="help">
           <button onClick={() => helpOpen(!help)}>
-            <Check /> Getting started <small>{steps.length} of 4</small>
+            <Check /> {t("Getting started")}{" "}
+            <small>
+              {steps.length}
+              {cn ? " / 4" : " of 4"}
+            </small>
             <ChevronUp />
           </button>
           {help && (
             <>
-              <button onClick={tour}>Take the 30-second tour</button>
+              <button onClick={tour}>{t("Take the 30-second tour")}</button>
               {[
                 "Pick a look",
                 "Add your pictures",
@@ -478,7 +494,7 @@ export function Library({
                 "Export a loop",
               ].map((a, i) => (
                 <span key={i}>
-                  {steps.includes(i) ? "✓" : "○"} {a}
+                  {steps.includes(i) ? "✓" : "○"} {t(a)}
                 </span>
               ))}
               <button
@@ -487,7 +503,7 @@ export function Library({
                   helpOpen(false);
                 }}
               >
-                Dismiss
+                {t("Dismiss")}
               </button>
             </>
           )}

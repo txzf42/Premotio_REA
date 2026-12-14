@@ -365,6 +365,7 @@ export const sameValue = (a, b) =>
 export const blank = () => ({
   id: crypto.randomUUID(),
   title: "Untitled loop",
+  autoTitle: true,
   ratio: "3:4",
   w: 3,
   h: 4,
