@@ -30,7 +30,7 @@ const presets = names.map((id) => preset(id));
 const thumbs = new Map();
 // 落卡和聚合镜头从空场开始，静态封面取成形阶段。
 const posterTime = (s) =>
-  s.name === "Gravity"
+  s.name === "Gravity" || s["Build in / out"]
     ? s.Duration * 0.4
     : s.Mode === "Assemble"
       ? (s.Duration * 0.5) / s.Rounds

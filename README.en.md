@@ -14,7 +14,7 @@ Select **中** or **EN** in the top bar. On first use the studio follows your br
 
 Open **Projects** or choose **Open recent** in the project menu. Search by name, start a new project, or use **…** on a card to rename, duplicate or delete it. Each card shows when it was edited, its shot count and aspect ratio. [View the project panel in Chinese](previews/projects-zh.png)
 
-- Each project gets the same 250 built-in presets grouped into 35 families. Saved presets and favorites are shared within this browser and site. Click **All** to clear filters and search.
+- Each project gets the same 313 built-in presets grouped into 44 families. Saved presets and favorites are shared within this browser and site. Click **All** to clear filters and search.
 - **UI picks** and the numbered batches are optional filters. Demo links load a timeline and create a separate project on the first edit.
 - Projects keep their own shot settings, media order and aspect ratio. Copies reference the same files and can be edited independently. **Media** lists locally imported pictures and videos. Sample artwork appears in the shot. Switching projects resets undo history. Reloading restores the last opened saved project.
 
@@ -32,14 +32,16 @@ A package includes canvas settings, frame rate, shots, effects, transitions, tex
 
 Source code, sample assets, tests, documentation and screenshots are tracked. Projects, imported media and language preferences stay in browser storage. Local video previews under `previews/` are excluded from the repository. Open the demo sequences in the running editor for live previews.
 
-Run `npm test` with Chrome installed to check project switching, recovery, media reuse, both languages, persistence, search, responsive layouts and all 250 presets.
+Run `npm test` with Chrome installed to check project switching, recovery, media reuse, both languages, persistence, search, responsive layouts and all 313 presets.
 
-## 250 editable presets
+## 313 editable presets
 
-The first four batches cover 35 families across all nine categories. See the [plan](复刻计划.md), [second batch comparison](第二批对照.csv) and [ranked list](复刻排期.csv).
+All five batches cover 44 families across all nine categories. See the [plan](复刻计划.md), [second batch comparison](第二批对照.csv) and [ranked list](复刻排期.csv).
 
 **Reset one parameter.** Click the [purple dot](previews/reset-dot.png) beside a modified control to restore its initial value. Setting the original value manually also clears the dot. Undo restores the edit. Curve points and trim endpoints reset as groups. Resetting duration clears a trim that would leave no playable interval.
 
+- [All 313 presets](http://127.0.0.1:5180/?demo=all) play in about 61 minutes and 11 seconds. The [local review of ranks 101–313](previews/review-101-313.mp4) shows one second of each preset, starting 32% into the loop.
+- [Fifth batch, 251–313](http://127.0.0.1:5180/?demo=fifth) · [Measurements](第五批对照.csv). Paper distribution, collisions, wandering trails and light rays are approximate.
 - [Fourth batch, 181–250](http://127.0.0.1:5180/?demo=fourth) · [Measurements](第四批对照.csv). Tour layouts and some Carousel 3D reverse faces still differ.
 - [Third batch, 101–180](http://127.0.0.1:5180/?demo=third) · [Measurements](第三批对照.csv). Collage depth and randomized tile timing still differ.
 - [Second batch, 51–100](http://127.0.0.1:5180/?demo=second) · [25-second overview](previews/second-50.mp4) · [Editor screenshot](previews/workspace-100.png). Select 51–100 in the library for this 623.7-second collection.
@@ -60,7 +62,7 @@ Projects and media live in IndexedDB for this browser and origin. Switching port
 
 Independent approximation based on visible controls and frames from the [site](https://premotio.com/) and [public editor](https://app.premotio.com/). Timing, shaders, transitions and secondary options differ. The nine sample posters are for local comparison. Redistribution rights were not verified. Replace samples and branding before publication. The [Fontsource directory](https://api.fontsource.org/v1/fonts) is local. Selecting an online font fetches CSS and fonts from Google Fonts.
 
-See `src/catalog.json` for ordering and labels, `src/variants.json` for individual settings, `src/motions.js` and `src/gravity.js` for new motion families, `src/ranges.json` for observed values, `src/model.js` for preset definitions, `src/renderer.js` for motion and compositing and `src/export.js` for encoding.
+See `src/catalog.json` for ordering and labels, `src/variants.json` for individual settings, `src/motions.js`, `src/layouts.js`, `src/spatial.js`, `src/scenes.js`, `src/trails.js` and `src/gravity.js` for motion families, `src/ranges.json` for observed values, `src/model.js` for preset definitions, `src/renderer.js` for motion and compositing and `src/export.js` for encoding.
 
 ## Motion comparison
 
@@ -83,7 +85,7 @@ The reference timeline and local renderer were matched by frame number for 363 p
 
 Vertical Roll was checked over 960 frames at each of six aspect ratios. Initial content bounds differed by at most one pixel from the reference. Manual offsets and forced card ratios can still crop media. Saved projects retain their curves. Reapply Deck to use the new default easing.
 
-With Chrome installed, run `node tests/motion.mjs` to check all 250 loops, preset selection, individual reset and undo, six aspect ratios including 72 extra samples for each preset after the first 50, the UI shortlist, Chinese search and 3,840 frames of marked gradient cards across both scroll axes and six aspect ratios. The test runs locally on a separate port.
+With Chrome installed, run `node tests/motion.mjs` to check all 313 loops, preset selection, individual reset and undo, six aspect ratios including 72 extra samples for each preset after the first 50, the UI shortlist, Chinese search and 3,840 frames of marked gradient cards across both scroll axes and six aspect ratios. The test runs locally on a separate port.
 
 
 ## Second batch comparison

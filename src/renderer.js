@@ -1,3 +1,4 @@
+import { trail } from "./trails";
 import { ring } from "./layouts";
 import { motion } from "./motions";
 import { loadFont } from "./fonts";
@@ -96,7 +97,7 @@ const vertexShader = `
 uniform vec3 origin,angles,rig;
 uniform vec2 size,viewport,shift;
 uniform vec4 curl;
-uniform float focal,magnify,layerBias;
+uniform float focal,magnify,layerBias,localRoll;
 uniform vec2 bounds;
 varying vec2 v;varying float light;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
@@ -121,6 +122,12 @@ void main(){
    p.z+=delta*sin(angle*.5)*.5;
    light=1.-curl.w*(1.-cos(angle));
  }
+ if(curl.x==6.){
+   float t=v.y-.5;
+   float wave=t*4.+curl.y;
+   p.z+=curl.z*size.y*(.11*sin(wave)+.07*(v.x-.5)*cos(wave*1.6));
+   light=1.-curl.w*abs(cos(wave))*min(1.,curl.z);
+ }
  if(curl.x==5.){
    float a=p.y/curl.y;
    p.y=sin(a)*curl.y;p.z=(cos(a)-1.)*curl.y;
@@ -135,8 +142,15 @@ void main(){
  }
  p.x=sin(a)*curl.y;p.z=(cos(a)-1.)*curl.y;
  }
+ if(localRoll!=0.)p.xy=rot(localRoll)*p.xy;
  p.yz=rot(angles.x)*p.yz;p.xz=rot(angles.y)*p.xz;p.xy=rot(angles.z)*p.xy;
  p+=origin;
+ if(curl.x==7.){
+   // 在全局高度上连续扭转，斜面和相邻卡片共享同一个旋转轴。
+   float turn=curl.y+curl.z*p.y;
+   p.xz=rot(turn)*p.xz;
+   light=1.-curl.w*(1.-abs(cos(turn)));
+ }
  if(abs(curl.x)==1.){
  // 把平面裁在观察点的切线上，同步修正贴图坐标，曲面背侧不会折回正面。
  float raw=curl.x>0.?p.y:p.x;
@@ -158,6 +172,8 @@ uniform sampler2D picture;
 uniform vec2 size,fit,flip,pan,crop;uniform vec4 mask,reveal;uniform float feather;
 uniform float radius,opacity,shade,reflecting,wire,grid,blur,cut;
 uniform vec3 wireColor;
+uniform vec4 trail;
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+trail.z)*43758.54);}
 varying vec2 v; varying float light;
 void main(){
  if(v.x<cut)discard;
@@ -168,7 +184,20 @@ void main(){
  vec2 shifted=v+pan;
  if(any(lessThan(shifted,vec2(0.)))||any(greaterThan(shifted,vec2(1.))))discard;
  vec2 uv=(shifted-.5)*fit*flip*vec2(1.,-1.)+.5+crop;
+ // 拖尾的出生与消散在每张卡自己的纹理坐标内完成。
+ float power=trail.y;
+ if(trail.x==1.)uv.x+=.10*power*sin(v.y*11.+power*6.+trail.z);
+ if(trail.x==2. || trail.x==6.){
+   vec2 cell=floor(v*(trail.x==2.?10.:125.));
+   float noise=hash(cell);
+   alpha*=smoothstep(power-.07,power+.01,noise);
+   uv+=(vec2(noise,hash(cell.yx))-.5)*power*.52;
+ }
+ if(trail.x==5.)uv.y+=.075*power*sin(v.x*5.+power*5.);
+ if(trail.x>0.&&(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))))discard;
  vec4 c=texture2D(picture,uv);
+ if(trail.x==1.){vec2 dx=vec2(.036*power,0.);c.r=texture2D(picture,uv+dx).r;c.b=texture2D(picture,uv-dx).b;}
+ if(trail.x==5.)c.rgb+=.65*power*exp(-60.*pow(abs(v.x+.4*v.y-1.4*power),2.));
  if(reveal.x==0.&&dot(mask.xy,mask.xy)>0.){
   vec2 plane=mask.xy*size;
   float edge=mask.z-.5-dot(v-.5,plane)/(abs(plane.x)+abs(plane.y));
@@ -199,6 +228,12 @@ void main(){
  }
  if(blur>0.){vec2 z=blur/size; c=(c+texture2D(picture,uv+z)+texture2D(picture,uv-z)+texture2D(picture,uv+vec2(-z.x,z.y))+texture2D(picture,uv+vec2(z.x,-z.y)))*.2;}
  if(wire>0.){vec2 b=abs(fract(v*grid-.5)-.5)/max(fwidth(v*grid),vec2(.0001));float line=1.-smoothstep(.25,1.,min(b.x,b.y));c.rgb=mix(c.rgb,wireColor,line*wire);c.a=max(c.a,line*wire);}
+ if(wire<0.){
+  vec2 lines=vec2(v.x*grid,v.y);
+  vec2 edge=abs(fract(lines-.5)-.5)/max(fwidth(lines),vec2(.0001));
+  float line=1.-smoothstep(.15,.95,min(edge.x,edge.y));
+  c=vec4(wireColor,line*(-wire));
+ }
  if(c.a*alpha*opacity<.001)discard;
  gl_FragColor=vec4(c.rgb*light*shade,c.a*alpha*opacity*(reflecting>0.?1.-smoothstep(0.,.76,v.y):1.));
 }`;
@@ -219,7 +254,7 @@ let used = 0;
 function mesh() {
   if (!pool[used]) {
     const uniforms = Object.fromEntries(
-      "origin angles rig size viewport shift curl focal bounds picture fit flip radius opacity shade reflecting wire grid wireColor blur cut magnify mask feather pan reveal crop layerBias"
+      "origin angles rig size viewport shift curl focal bounds picture fit flip radius opacity shade reflecting wire grid wireColor blur cut magnify mask feather pan reveal crop layerBias trail localRoll"
         .split(" ")
         .map((k) => [k, { value: 0 }]),
     );
@@ -413,7 +448,7 @@ function render(s, t, w, h, playing, aspect) {
     m.geometry =
       o.curl?.[0] === 5
         ? rollY
-        : o.curl?.[0] === 4
+        : o.curl?.[0] === 4 || o.curl?.[0] >= 6
           ? fabric
           : o.bounds
             ? o.curl[0] > 0
@@ -430,6 +465,8 @@ function render(s, t, w, h, playing, aspect) {
     const values = {
       // 同面叶片用稳定编号破除深度相等，防止循环边界闪动。
       layerBias: o.depth ? mod(i, 64) * 0.000001 : 0,
+      localRoll: o.roll || 0,
+      trail: o.trail || [0, 0, 0, 0],
       origin: [x, y, o.z || 0],
       angles: [o.rx || 0, o.ry || 0, o.rz || 0],
       rig,
@@ -446,11 +483,17 @@ function render(s, t, w, h, playing, aspect) {
       feather: o.feather || 0,
       magnify,
       flip: [o.mx ? -1 : 1, o.my ? -1 : 1],
-      radius: Math.min(s["Corner radius"], width / 2, height / 2),
+      radius: Math.min(
+        s.name === "Globe"
+          ? s["Corner radius"] * 0.01 * width
+          : s["Corner radius"],
+        width / 2,
+        height / 2,
+      ),
       opacity: o.alpha ?? 1,
       shade: o.light ?? 1,
       reflecting: o.reflect ? 1 : 0,
-      wire: s.Wireframe || 0,
+      wire: o.wire ?? (s.Wireframe || 0),
       grid: s["Wire grid"] || 4,
       wireColor: color(i % 2 ? s["Wire colour"] : s["Accent colour"]),
       blur: o.blur || 0,
@@ -600,6 +643,28 @@ function render(s, t, w, h, playing, aspect) {
       break;
     }
     case "Trail": {
+      if (
+        (s.presetId && s.presetId !== "Trail 01") ||
+        ["Wander", "Eight", "Bow"].includes(s.Path) ||
+        (s.Mode === "Ring" && s["Focus reach"]) ||
+        !["None", "Grayscale", "Sepia", "Invert"].includes(s.Effect)
+      ) {
+        trail(s, {
+          W,
+          H,
+          u,
+          n,
+          ratio,
+          sign,
+          card,
+          view: (distance, rotation) => {
+            focal = distance;
+            rig = rotation;
+          },
+        });
+        break;
+      }
+
       rig = [0, 0, s["Path tilt"] * rad];
       const ring = s.Mode === "Ring",
         q = ease(u, s) * n,
@@ -657,6 +722,43 @@ function render(s, t, w, h, playing, aspect) {
           depth = (j - mod(q)) * L + 350;
         const i = mod(cell + s.Seed, s["Cells per loop"]) * 4;
         rig = [0, 0, (j - mod(q)) * s["Twist per cell"] * rad];
+        if (s.presetId && s.presetId !== "Tunnel 01") {
+          const d = (j - mod(q) + 1.5) * L,
+            z = focal - d;
+          if (d < -L / 2) continue;
+          // 线框延伸到整段隧道，海报仅占据每个单元中间的部分。
+          for (const wire of [true, false]) {
+            const scale = wire ? 1 : k;
+            const alpha =
+              (1 - clamp((d - 2 * L) / (s.Depth * L)) * s["Depth fade"]) *
+              (wire
+                ? 1
+                : clamp((d / L - 1.5) / 0.12) * clamp((4.7 - d / L) * s.Slabs));
+            if (!alpha || (wire && !s.Wireframe)) continue;
+            const options = { z, alpha, wire: wire ? -s.Wireframe : 0 };
+            card(i, -s.Width / 2, 0, L * scale, s.Height * scale, {
+              ...options,
+              ry: pi / 2,
+              mx: true,
+            });
+            card(i + 1, s.Width / 2, 0, L * scale, s.Height * scale, {
+              ...options,
+              ry: -pi / 2,
+              mx: true,
+            });
+            card(i + 3, 0, -s.Height / 2, s.Width * scale, L * scale, {
+              ...options,
+              rx: pi / 2,
+              my: true,
+            });
+            card(i + 2, 0, s.Height / 2, s.Width * scale, L * scale, {
+              ...options,
+              rx: -pi / 2,
+              my: true,
+            });
+          }
+          continue;
+        }
         const z = -depth,
           alpha =
             (1 - clamp((j - mod(q)) / s.Depth) * s["Depth fade"]) * s.Slabs;
@@ -1109,7 +1211,35 @@ function layer(ctx, s, t, playing, aspect) {
   }
   ctx.restore();
   ctx.save();
-  if (s.Effect !== "None") ctx.filter = s.Effect.toLowerCase() + "(1)";
+  if (["Grayscale", "Sepia", "Invert"].includes(s.Effect))
+    ctx.filter = s.Effect.toLowerCase() + "(1)";
+  if (s.name === "Hole") {
+    // 以洞口为中心的短光线随飞行方向移动，向两端透明过渡。
+    const f =
+      mod(((t + s.from + s.Offset) * s.Cycles) / s.Duration) *
+      (s.Way === "In" ? -1 : 1);
+    ctx.save();
+    ctx.translate(
+      w * (0.5 + (s["Shift X"] || 0) * 0.01),
+      h * (0.5 + (s["Shift Y"] || 0) * 0.01),
+    );
+    for (let i = 0; i < 110; i++) {
+      const a = i * 2.4,
+        k = mod(i * 0.618 + f),
+        r = (0.19 + 0.63 * k) * Math.min(w, h);
+      ctx.strokeStyle =
+        "rgba(150,185,255," +
+        0.0015 *
+          sin(pi * k) *
+          (k < 0.4 ? s["Rays by the hole"] : s["Rays at the edges"]) +
+        ")";
+      ctx.beginPath();
+      ctx.moveTo(r * cos(a), r * sin(a));
+      ctx.lineTo(r * 1.12 * cos(a), r * 1.12 * sin(a));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   if (s.media.length)
     ctx.drawImage(render(s, t + s.from, w, h, playing, aspect), 0, 0);
   ctx.restore();

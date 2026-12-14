@@ -1,3 +1,4 @@
+import { scenes, parallax } from "./scenes";
 import { orbit, ripple, tour } from "./spatial";
 import { flyby, collage, mosaic, fold } from "./layouts";
 import { frames, magazine, flex, wall, track } from "./showcase";
@@ -10,6 +11,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 
 // 按独立图层计算变换。每个镜头仅依赖时间和参数，播放、任意定位和导出共享同一计算过程。
 const layouts = {
+  ...scenes,
   Tour: tour,
   Orbit: orbit,
   Ripple: ripple,
@@ -274,7 +276,9 @@ export function motion(s, context) {
       if (s["Backdrop image"])
         card(mod(Math.round(-q * sign), n), 0, 0, W, H, { light: 0.55 });
       for (let i = 0; i < count; i++) {
-        const a = (tau * (i + q * sign)) / count,
+        const a =
+            (tau * ((Number(s.presetId?.slice(-2)) >= 3 ? -i : i) + q * sign)) /
+            count,
           r = s["Wheel radius"],
           focus = clamp(1 - abs(mod(a / tau + 0.5) - 0.5) * n);
         const w = s["Thumb size"] * (1 + focus * (s["Top thumb scale"] - 1));
@@ -331,6 +335,8 @@ export function motion(s, context) {
         end = route[(floor(q) + 1) % route.length];
       const x = (mix(start % 7, end % 7, f) - 3) / 6,
         y = (mix(floor(start / 7), floor(end / 7), f) - 3) / 6;
+      if (s.presetId === "Parallax 02" || s.presetId === "Parallax 03")
+        return parallax(s, context, x, y);
       const rand = randomGenerator(s.Seed),
         sw = s.Spread / 100;
       for (let j = 0; j < n; j++) {

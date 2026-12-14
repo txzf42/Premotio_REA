@@ -87,7 +87,11 @@ try {
             const frame = pixels(shot.Duration * phase);
             const visible = frame.some((v, i) => i % 4 !== 3 && v > 20);
             if (visible) visibleSamples++;
-            else if (shot.Mode !== "Assemble" && shot.name !== "Gravity")
+            else if (
+              shot.Mode !== "Assemble" &&
+              shot.name !== "Gravity" &&
+              !(shot["Build in / out"] && phase < 0.135)
+            )
               issues.push(id + " 在 " + ratio + " 进度 " + phase + " 出现空帧");
             samples++;
           }
@@ -196,6 +200,24 @@ try {
       0,
       id + " 默认状态出现重置圆点",
     );
+  }
+  // 不同系列使用同名数值、开关与选项，重置时必须取当前编号的真实初始值。
+  for (const [id, field] of [
+    ["Paper 02", "Curl"],
+    ["Globe 04", "Front size"],
+    ["Spiral 05", "Coils"],
+    ["Rings 02", "Depth gap"],
+    ["Juggle 02", "Throw height"],
+  ]) {
+    await search.fill(id);
+    await page.locator(".shelf .tile > button:first-child").click();
+    const input = page.getByRole("slider", { name: field, exact: true });
+    const initial = await input.inputValue();
+    await input.press("ArrowLeft");
+    assert.notEqual(await input.inputValue(), initial, id);
+    await page.getByTitle("Reset " + field, { exact: true }).click();
+    assert.equal(await input.inputValue(), initial, id);
+    assert.equal(await page.locator(".resetDot").count(), 0);
   }
   // 两个参数先后改动，重置其中一个后，其余数值和撤销历史必须保留。
   await search.fill("Marquee 02");
