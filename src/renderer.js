@@ -587,25 +587,29 @@ function render(s, t, w, h, playing, aspect) {
     case "Marquee": {
       const vert = s.Axis === "Vertical",
         lanes = s.Lanes,
-        g = G * 2.18,
-        height = 4.59 * s["Plane size"],
+        // 跑马灯的卡片、间距及弯曲量都以画布宽度为基准。
+        scale = W / 1080,
+        g = G * 2.16 * scale,
+        height = 4.59 * s["Plane size"] * scale,
         width = height * ratio(0);
       const dx = (vert ? height : width) + g,
         dy = (vert ? width : height) + g;
       rig = [0, 0, s.Angle * rad];
       for (let l = 0; l < lanes; l++) {
-        let q = (u * n - l * s.Stagger) * s["Lane speed"][l],
+        const position = u - (l * s.Stagger) / n,
+          fraction = mod(position),
+          eased = ease(fraction, s),
+          // 指数曲线的两端需回到精确的零和一，避免循环时像素抖动。
+          ramp =
+            s.Ease === "expo.inOut"
+              ? clamp(Math.min(fraction, 1 - fraction) * 3)
+              : 1,
+          continuous = fraction < 0.5 ? ramp * eased : 1 - ramp * (1 - eased),
+          q = position * n * s["Lane speed"][l],
           move =
             (s.Motion === "Continuous"
-              ? ease(
-                  clamp(
-                    u * (1 + s.Stagger) -
-                      (s.Stagger * l) / Math.max(1, lanes - 1),
-                  ),
-                  s,
-                ) *
-                n *
-                s["Lane speed"][l]
+              ? // 错峰按卡片步数偏移。跨越周期时继续上一轮的轨迹。
+                (floor(position) + continuous) * n * s["Lane speed"][l]
               : progress(q)) *
               sign *
               (s.Alternate && l % 2 ? -1 : 1) +
@@ -613,13 +617,21 @@ function render(s, t, w, h, playing, aspect) {
         const count = Math.ceil((W + H) / dx / 2) + 1;
         for (let j = round(-move) - count; j <= round(-move) + count; j++) {
           const z = (j + move) * dx,
-            bow = s["Lane bow"] * (1 - (s["Bow breathing"] * (1 - cos(a))) / 2),
+            bow =
+              s["Lane bow"] *
+              scale *
+              (1 - (s["Bow breathing"] * (1 - cos(a))) / 2),
             side = l % 2 === 0 ? -1 : 1,
             v =
               (l - (lanes - 1) / 2) * dy +
               side * bow * (1 - ((2 * z) / W) ** 2);
+          const slot = mod(j, n),
+            remaining = n % list.length;
           const i = s.laneLayout
-            ? (mod(j, n) % Math.max(1, s.lanePeriod || n)) +
+            ? slot +
+              (n > list.length && slot >= n - remaining
+                ? floor((list.length - remaining) / 2)
+                : 0) +
               l * Math.ceil(list.length / lanes)
             : lanes === 2
               ? l === 1 && mod(j + 1, n) === 0

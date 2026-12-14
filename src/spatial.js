@@ -88,26 +88,62 @@ export function ripple(s, { u, n, card, ratio, view }) {
   }
 }
 
-// 同一空间可以逐站停靠或绕中心环游。种子一的相对分布取自环游首帧测量。
-const room = [
-  [-0.9, -0.89, -0.95],
-  [-1, 0.05, 0.2],
-  [0.55, -0.85, -0.56],
-  [-0.83, 0.92, 0.6],
-  [-0.59, 0.57, -0.18],
-  [0.23, -0.39, -0.8],
-  [0.65, 0.24, 0.4],
-  [0.38, -0.92, 0.35],
-  [-0.03, -0.12, 0.9],
+// 从多次停靠和绕场时的视差估计横纵坐标。纵深按黄金分割步长逐层错开。
+const walk = [
+  [-0.887, -0.8628],
+  [-0.9925, 0.0241],
+  [-0.7427, 0.2491],
+  [-0.834, 0.8756],
+  [-0.5858, 0.6694],
+  [-0.12, 0.8551],
+  [0.0613, 0.6593],
+  [0.312, 0.9942],
+  [0.6484, 0.2536],
+  [0.8245, -0.6004],
+  [0.2491, -0.5974],
+  [-0.0254, -0.1637],
+];
+const circleRoom = [
+  [-0.8864, -0.8606],
+  [-0.9957, 0.0245],
+  [-0.7436, 0.2497],
+  [-0.8285, 0.8684],
+  [-0.5872, 0.6706],
+  [0.0601, 0.659],
+  [0.6484, 0.2536],
+  [0.2451, -0.596],
+  [-0.0281, -0.1646],
+];
+const farRoom = [
+  [0.6737, -0.8842],
+  [0.1428, -0.2335],
+  [-0.3716, -0.75],
+  [-0.7778, -0.5727],
+  [-0.1151, -0.2136],
+  [-0.7441, -0.2441],
+  [-0.15, 0.0727],
+  [-0.3346, 0.3849],
+  [-0.3655, 0.8253],
+  [0.1306, 0.1393],
+  [0.438, 0.241],
+  [0.8332, 0.459],
+  [0.9927, 0.2538],
+  [0.5224, -0.3974],
 ];
 export function tour(s, { u, n, card, ratio, view, sign }) {
   const rand = randomGenerator(s.Seed),
+    room =
+      s.Seed === 1
+        ? n === 9
+          ? circleRoom
+          : walk
+        : s.Seed === 3
+          ? farRoom
+          : [],
     points = [];
   for (let i = 0; i < n; i++) {
-    const [x, y, z] =
-      s.Seed === 1 && room[i]
-        ? room[i]
-        : [rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1];
+    const [x, y] = room[i] || [rand() * 2 - 1, rand() * 2 - 1];
+    const z = 2 * mod((i * (Math.sqrt(5) - 1)) / 2) - 1;
     points.push([
       x * s["Room width"],
       y * s["Room width"],
@@ -115,24 +151,29 @@ export function tour(s, { u, n, card, ratio, view, sign }) {
     ]);
   }
   const circle = s["Camera path"] === "Circle",
-    stops = s["Stops (0 = every card)"] || n;
+    stops = Math.min(n, s["Stops (0 = every card)"] || n);
   const q = mod(u * sign) * stops,
     j = floor(q),
     f = step(q, s) - j,
     turn = sign * tau * ease(u, s);
-  const a = points[floor((j * n) / stops)],
-    b = points[floor((mod(j + 1, stops) * n) / stops)];
+  // 站数指定沿素材顺序停靠的前几张，其余卡片仍留在景深中。
+  const a = points[j],
+    b = points[mod(j + 1, stops)];
   const focus = a.map((v, k) => lerp(v, b[k], f)),
-    lens = 100000 / s.Perspective;
+    lens = 100000 / s.Perspective,
+    radius = s["Circle radius"],
+    height = s["Camera height"],
+    distance = Math.hypot(radius, height);
   view(lens);
   const planes = points.map(([x, y, z], i) => {
     if (circle) {
-      const d = s["Circle radius"] - z * cos(turn) - x * sin(turn);
+      // 相机始终朝向房间中心。改变高度时俯角会同时影响纵向投影和远近大小。
+      const depth = z * cos(turn) + x * sin(turn);
       return {
         i,
         x: x * cos(turn) - z * sin(turn),
-        y: y + s["Camera height"] * (1 - d / s["Circle radius"]),
-        d,
+        y: (y * radius + height * depth) / distance,
+        d: distance - (depth * radius - height * y) / distance,
       };
     }
     return {
@@ -147,8 +188,11 @@ export function tour(s, { u, n, card, ratio, view, sign }) {
     const w = s["Card size"];
     card(i, x, y, w, w / ratio(i), {
       z: lens - d,
-      alpha: clamp((d - 40) / 100),
-      light: 1 - clamp((d - lens) / 3000) * s["Depth fade"],
+      // 镜头即将穿过卡片时先压暗近景，遮挡关系保持到临近裁切面。
+      alpha: clamp((d - 40) / 40),
+      light:
+        clamp((d / lens - 0.04) / 0.4) *
+        (1 - clamp((d - lens) / 3000) * s["Depth fade"]),
     });
   }
 }

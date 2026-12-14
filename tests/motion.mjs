@@ -109,6 +109,72 @@ try {
           issues.push(id + " 在 " + ratio + " 画面为空或回放不一致");
       }
     }
+    // 直接核对世界坐标中的停靠位置和取图顺序，避免只检查画面非空却漏掉错误素材。
+    const { motion } = await import("/src/motions.js");
+    const { trail } = await import("/src/trails.js");
+    function cards(shot, u, render = motion) {
+      const found = [];
+      render(shot, {
+        u,
+        phase: u,
+        n: shot.Count || shot.media.length,
+        W: 1080,
+        H: 1440,
+        sign: shot.Direction === "Reverse" ? -1 : 1,
+        view: () => {},
+        ratio: () => 0.707,
+        card: (i, x, y, w, h, options = {}) => {
+          if (
+            ![i, x, y, w, h, ...Object.values(options).flat()].every(
+              (v) => typeof v !== "number" || Number.isFinite(v),
+            )
+          )
+            throw Error(shot.presetId + " 出现无效投影参数");
+          found.push({ i, x, y, w, h, ...options });
+        },
+      });
+      return found;
+    }
+    const tour = m.preset("Tour 05");
+    for (const direction of ["Forward", "Reverse"]) {
+      tour.Direction = direction;
+      for (let i = 0; i < 5; i++) {
+        const focus = cards(tour, i / 5).find(
+          (a) => Math.hypot(a.x, a.y, a.z) < 0.0001,
+        );
+        if (focus?.i !== (direction === "Forward" ? i : (5 - i) % 5))
+          throw Error("五站远游停靠素材顺序有误");
+      }
+    }
+    const collage = m.preset("Collage 01");
+    for (let i = 0; i < collage.route.length; i++) {
+      const layout = cards(collage, i / collage.route.length);
+      if (!layout.some((a) => a.i === i && Math.hypot(a.x, a.y) < 0.0001))
+        throw Error("纵深拼贴停靠时偏离指定卡片");
+    }
+    const blades = cards(m.preset("Carousel 3D 18"), 0);
+    const leaf = blades.find(
+      (a) =>
+        Math.abs(
+          a.z -
+            (335 * Math.sin((2 * Math.PI) / 3) +
+              75 * Math.cos((2 * Math.PI) / 3)),
+        ) < 0.001 && a.x < 0,
+    );
+    if (leaf?.i % 9 !== 8) throw Error("倒转叶片取图错误");
+    const pop = m.preset("Mosaic 03");
+    if (
+      !cards(pop, 0).some((a) => a.i === 0) ||
+      !cards(pop, 0.5).some((a) => a.i === 12)
+    )
+      throw Error("跳动拼图未错峰换图");
+    // 波形是开曲线，末端采样不能越界。其他路径也覆盖卡片数上下限。
+    for (const Path of m.options.Path)
+      for (const Count of [2, 22, 40]) {
+        const shot = { ...m.preset("Trail 04"), Path, Count };
+        if (!cards(shot, 0.187, trail).length)
+          throw Error(Path + " 缺失拖尾卡片");
+      }
     // 用渐变图检测背面倒卷。绿色通道用于抵消曲面阴影，红色通道标记卡片。
     function poster(index, vertical) {
       const el = document.createElement("canvas");

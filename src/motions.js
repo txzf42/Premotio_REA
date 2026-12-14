@@ -77,6 +77,8 @@ export function motion(s, context) {
         q = (step(u * turns, s) / turns) * sign;
       const [rx, ry, rz] = shifts;
       const bladesInWorld = s.presetId && Number(s.presetId.slice(-2)) >= 4;
+      const mediaCount = s.media.length;
+      const remainder = n % mediaCount;
       const camera = s["Camera distance"];
       // 镜头视角以画布高度为基准。铰链沿平面法线偏移，转轴位置保持不变。
       const lens = (10 * s["Lens length"]) / camera;
@@ -115,7 +117,12 @@ export function motion(s, context) {
         (a, b) => a.depth - b.depth,
       )) {
         const w = bladesInWorld ? C : C * ratio(i);
-        const index = s.presetId === "Carousel 3D 16" && n === 12 ? i % 6 : i;
+        // 叶片按旋转方向取图。末组不足一轮时居中取图，避免回环接缝紧挨两张相同素材。
+        const slot = bladesInWorld && sign > 0 ? mod(-i, n) : i;
+        const index =
+          bladesInWorld && n > mediaCount && slot >= n - remainder
+            ? slot + floor((mediaCount - remainder) / 2)
+            : slot;
         card(index, x, y, w, w / ratio(index), {
           depth: bladesInWorld,
           z,

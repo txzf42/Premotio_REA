@@ -1,9 +1,9 @@
-import variants from "./variants.json";
-import catalog from "./catalog.json";
+import variants from "./variants.json" with { type: "json" };
+import catalog from "./catalog.json" with { type: "json" };
 export { catalog };
-import ranges from "./ranges.json";
+import ranges from "./ranges.json" with { type: "json" };
 export const samples = Array.from({ length: 9 }, (_, i) =>
-  import.meta.env.MODE === "trial"
+  import.meta.env?.MODE === "trial"
     ? "/showcase/" + (i + 1) + ".svg"
     : "/samples/" + (i + 1) + ".jpg",
 );

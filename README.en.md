@@ -36,6 +36,8 @@ Run `npm test` with Chrome installed to check project switching, recovery, media
 
 ## 313 editable presets
 
+[All 313 presets online](https://y1uklmlbkuk8.meoo.fun/?demo=all) · [12 product UI examples](https://y1uklmlbkuk8.meoo.fun/?demo=ui)
+
 All five batches cover 44 families across all nine categories. See the [plan](复刻计划.md), [second batch comparison](第二批对照.csv) and [ranked list](复刻排期.csv).
 
 **Reset one parameter.** Click the [purple dot](previews/reset-dot.png) beside a modified control to restore its initial value. Setting the original value manually also clears the dot. Undo restores the edit. Curve points and trim endpoints reset as groups. Resetting duration clears a trim that would leave no playable interval.
