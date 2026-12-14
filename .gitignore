@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+# 本地视频、临时文件与环境配置
+previews/*.mp4
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+test-results/
+playwright-report/
