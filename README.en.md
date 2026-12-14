@@ -18,7 +18,15 @@ Open **Projects** or choose **Open recent** in the project menu. Search by name,
 - **UI picks** and **51–100** are optional filters. Demo links load a timeline and create a separate project on the first edit.
 - Projects keep their own shot settings, media order and aspect ratio. Copies reference the same files and can be edited independently. **Media** lists locally imported pictures and videos. Sample artwork appears in the shot. Switching projects resets undo history. Reloading restores the last opened saved project.
 
-See the [Meoo hosting assessment and local test results (Chinese)](秒悟发布评估.md).
+## Move or back up a project
+
+[Open the hosted trial](https://y1uklmlbkuk8.meoo.fun/) · [Download the 12-shot example](previews/产品界面精选.motion.zip) · [Deployment notes in Chinese](秒悟发布评估.md)
+
+1. Choose **Export → Export project with media**, **Project menu → Export project**, or the archive icon on a project card.
+2. Keep the original `.motion.zip` file intact. In the destination browser, choose **Projects → Import project** or drag the file onto the canvas.
+3. Each import creates a new project. Duplicate names get a number. Verify the timeline and assets before clearing the original browser. There is no automatic sync across sites or devices.
+
+A package includes canvas settings, frame rate, shots, effects, transitions, text, and the original images, videos, backgrounds, logo and audio used by the project. Reused assets are stored once per reference ID. Favorites, the global preset library, unused files, undo history and font files stay behind. Online fonts need connectivity. System fonts depend on local installations. Large files depend on available memory and browser storage. Packages are unencrypted and include the original media, so review them before sharing.
 
 ## Repository contents
 

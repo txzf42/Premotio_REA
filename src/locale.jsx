@@ -69,7 +69,12 @@ export function LocaleProvider({ children }) {
   const projectName = (p) => (p.autoTitle ? t(p.title) : p.title);
   useLayoutEffect(() => {
     document.documentElement.lang = cn ? "zh-CN" : "en";
-    document.title = "premotio · " + (cn ? "本地动效工作台" : "Local studio");
+    document.title =
+      import.meta.env.MODE === "trial"
+        ? cn
+          ? "动效工作台"
+          : "Motion Studio"
+        : "premotio · " + (cn ? "本地动效工作台" : "Local studio");
   }, [cn]);
   function change(next) {
     localStorage.setItem(storageKey, next);

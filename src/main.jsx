@@ -10,6 +10,8 @@ import {
   Moon,
   Sun,
   Download,
+  FileArchive,
+  FolderInput,
   Play,
   Pause,
   SkipBack,
@@ -156,6 +158,7 @@ function App() {
     sound = useRef(),
     file = useRef(),
     input = useRef(),
+    archiveInput = useRef(),
     move = useRef(),
     notifyId = useRef(),
     updated = useRef(false),
@@ -213,7 +216,7 @@ function App() {
   }
   // 浏览、创建和编辑分别处理。打开旧项目不会改动更新时间，演示首次编辑后才写入。
   const session = useRef(0);
-  function openProject(p, create = false) {
+  function openProject(p, create = false, imported = false) {
     toggle(false);
     setTab("Library");
     sidebar("");
@@ -231,7 +234,7 @@ function App() {
     play(false);
     customize(!ratios.includes(p.ratio));
     updated.current = create;
-    const existing = saved.some((a) => a.id === p.id);
+    const existing = imported || saved.some((a) => a.id === p.id);
     if (existing) localStorage.active = p.id;
     statusSet(create ? "Saving…" : existing ? "Saved" : "Not saved");
     write(p);
@@ -607,6 +610,59 @@ function App() {
     set("presets", next);
     notify("Preset saved");
   }
+  function importProject() {
+    toggle(false);
+    archiveInput.current.value = "";
+    archiveInput.current.click();
+  }
+  async function transferPackage(file, source = doc) {
+    if (busy != null) return;
+    toggle(false);
+    play(false);
+    progress(0);
+    show(file ? "Import project" : "Export project");
+    try {
+      const { downloadPackage, readPackage, storePackage } =
+        await import("./archive");
+      if (file) {
+        const pack = await readPackage(file, progress);
+        const title = uniqueTitle(
+          pack.project.title.trim() || t("Untitled loop"),
+        );
+        const restored = await storePackage(pack, title);
+        remember(restored);
+        openProject(restored, false, true);
+        notify("Project imported");
+      } else {
+        await downloadPackage(
+          { ...source, title: projectName(source), autoTitle: false },
+          progress,
+        );
+        notify("Project package downloaded");
+      }
+    } catch (error) {
+      if (error.name === "QuotaExceededError")
+        notify("Not enough browser storage");
+      else if (
+        [
+          "Missing media. Check this project before exporting.",
+          "Unsupported project version",
+          "Project data is too large",
+        ].includes(error.message)
+      )
+        notify(error.message);
+      else
+        notify(
+          file
+            ? "Could not import. Choose an intact .motion.zip package."
+            : "Could not export project",
+        );
+    } finally {
+      progress(null);
+      show("");
+    }
+  }
+  const exportProject = (source) => transferPackage(null, source);
   async function exportVideo() {
     cancel.current = false;
     progress(0);
@@ -675,6 +731,16 @@ function App() {
           )
         }
       />
+      <input
+        hidden
+        type="file"
+        ref={archiveInput}
+        accept=".zip,application/zip"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) transferPackage(file);
+        }}
+      />
       {doc.sound && <audio ref={sound} loop src={url(doc.sound)} />}
       <header>
         <div className="left">
@@ -690,7 +756,11 @@ function App() {
                 <span key={i}>✺</span>
               ))}
             </div>
-            premotio
+            {import.meta.env.MODE === "trial"
+              ? cn
+                ? "动效工作台"
+                : "Motion Studio"
+              : "premotio"}
           </button>
           <div className="divider" />
           <div className="menu">
@@ -710,6 +780,14 @@ function App() {
                   }}
                 >
                   {t("Open recent")}
+                </button>
+                <button onClick={importProject}>
+                  {t("Import project")}
+                  <FolderInput />
+                </button>
+                <button onClick={() => exportProject(doc)}>
+                  {t("Export project")}
+                  <FileArchive />
                 </button>
                 <button onClick={() => copyProject(doc)}>
                   {t("Duplicate project")}
@@ -888,7 +966,14 @@ function App() {
             steps,
             tour: tourStart,
           }}
-          {...{ newProject, copyProject, renameProject, removeProject }}
+          {...{
+            newProject,
+            copyProject,
+            renameProject,
+            removeProject,
+            importProject,
+            exportProject,
+          }}
           delPreset={(p) => {
             let next = custom.filter((a) => a !== p);
             store(next);
@@ -903,7 +988,12 @@ function App() {
         onDrop={(e) => {
           e.preventDefault();
           const id = e.dataTransfer.getData("text/plain");
-          if (e.dataTransfer.files.length)
+          if (
+            e.dataTransfer.files.length === 1 &&
+            /\.zip$/i.test(e.dataTransfer.files[0].name)
+          )
+            transferPackage(e.dataTransfer.files[0]);
+          else if (e.dataTransfer.files.length)
             load([...e.dataTransfer.files], "replace");
           else if (urls.has(id) || samples.includes(id) || screens.includes(id))
             patch({ media: [id] });
@@ -1212,6 +1302,18 @@ function App() {
                 <Icon title="Close" as={X} onClick={() => show("")} />
               )}
             </Row>
+            {(modal === "Import project" || modal === "Export project") && (
+              <>
+                <p>
+                  {t(
+                    modal === "Import project"
+                      ? "Checking the package and restoring media…"
+                      : "Packing the timeline and media…",
+                  )}
+                </p>
+                <progress value={busy} max={1} />
+              </>
+            )}
             {modal === "Keyboard shortcuts" &&
               Object.entries({
                 "Play / Pause": "Space",
@@ -1328,6 +1430,10 @@ function App() {
                   </p>
                   <button className="primary" onClick={exportVideo}>
                     {t("Export")} {fmt}
+                  </button>
+                  <button className="line" onClick={() => exportProject(doc)}>
+                    <FileArchive />
+                    {t("Export project with media")}
                   </button>
                 </>
               ) : (

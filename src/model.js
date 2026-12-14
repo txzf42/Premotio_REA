@@ -2,9 +2,10 @@ import variants from "./variants.json";
 import catalog from "./catalog.json";
 export { catalog };
 import ranges from "./ranges.json";
-export const samples = Array.from(
-  { length: 9 },
-  (_, i) => "/samples/" + (i + 1) + ".jpg",
+export const samples = Array.from({ length: 9 }, (_, i) =>
+  import.meta.env.MODE === "trial"
+    ? "/showcase/" + (i + 1) + ".svg"
+    : "/samples/" + (i + 1) + ".jpg",
 );
 export const screens = samples.map((_, i) => "/showcase/" + (i + 1) + ".svg");
 export const categories = {

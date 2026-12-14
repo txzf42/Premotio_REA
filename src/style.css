@@ -1391,3 +1391,10 @@ button.resetDot:hover::before,button.resetDot:focus-visible::before {transform:s
 .projectList p {margin:16px 8px;line-height:1.5}
 .projectList .deviceNote {font-size:11px}
 .menu hr {border:0;border-top:1px solid var(--border);margin:4px}
+
+.projectActions {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px}
+.projectActions button {padding:0 6px}
+.projectActions svg, .menu .popup svg, .modal .line svg {width:15px; height:15px}
+.menu .popup {max-height:calc(100dvh - 65px);overflow:auto; min-width:190px}
+.projectList .project canvas {width:46px;height:58px}
+.projectList .project button[aria-label] {padding:4px}

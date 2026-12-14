@@ -1,0 +1,15 @@
+[tools]
+node = "22"
+
+[tasks.install]
+run = "npm ci --no-audit --no-fund"
+
+[tasks.dev]
+run = "npm run dev -- --mode trial --host 0.0.0.0 --port 3015 --strictPort"
+
+[tasks.build]
+run = "npm run build -- --mode trial"
+
+[meoo.deploy]
+mode = "static"
+output = "dist"

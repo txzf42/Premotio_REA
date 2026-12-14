@@ -11,6 +11,8 @@ import {
   X,
   Ellipsis,
   Trash2,
+  FileArchive,
+  FolderInput,
 } from "lucide-react";
 import { Seg, Icon, MediaGrid } from "./controls";
 import { preset, categories, names, label, dimension, duration } from "./model";
@@ -130,6 +132,8 @@ export function Library({
   delPreset,
   copyProject,
   renameProject,
+  importProject,
+  exportProject,
   newProject,
   close,
   steps,
@@ -440,6 +444,8 @@ export function Library({
             newProject,
             copyProject,
             renameProject,
+            importProject,
+            exportProject,
             removeProject,
           }}
         />
@@ -491,6 +497,8 @@ function Projects({
   newProject,
   copyProject,
   renameProject,
+  importProject,
+  exportProject,
   removeProject,
 }) {
   const { t, cn, projectName } = useLocale();
@@ -526,10 +534,16 @@ function Projects({
   return (
     <>
       <div className="searchBox projectSearch">
-        <button className="primary" onClick={newProject}>
-          <Plus />
-          {t("New project")}
-        </button>
+        <div className="projectActions">
+          <button className="primary" onClick={newProject}>
+            <Plus />
+            {t("New project")}
+          </button>
+          <button className="line" onClick={importProject}>
+            <FolderInput />
+            {t("Import project")}
+          </button>
+        </div>
         <label>
           <Search />
           <input
@@ -579,6 +593,11 @@ function Projects({
                     )}
                   </div>
                 </button>
+                <Icon
+                  as={FileArchive}
+                  title={t("Export project") + " · " + title}
+                  onClick={() => exportProject(current ? doc : p)}
+                />
                 <Icon
                   as={Ellipsis}
                   title={t("Manage project") + " · " + title}
@@ -648,7 +667,8 @@ function Projects({
           </p>
         )}
         <p className="deviceNote">
-          {t("Saved in this browser on this device.")}
+          {t("Saved in this browser on this device.")}{" "}
+          {t("Export a project with its media to move it to another device.")}
         </p>
       </div>
     </>
