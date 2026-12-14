@@ -15,11 +15,26 @@ import {
   FolderInput,
 } from "lucide-react";
 import { Seg, Icon, MediaGrid } from "./controls";
-import { preset, categories, names, label, dimension, duration } from "./model";
+import {
+  preset,
+  categories,
+  names,
+  batches,
+  label,
+  dimension,
+  duration,
+} from "./model";
 import { draw, prepare, urls } from "./renderer";
 // 预设库不读取任何项目状态，演示素材与适配参数只保存在演示自己的镜头中。
 const presets = names.map((id) => preset(id));
 const thumbs = new Map();
+// 落卡和聚合镜头从空场开始，静态封面取成形阶段。
+const posterTime = (s) =>
+  s.name === "Gravity"
+    ? s.Duration * 0.4
+    : s.Mode === "Assemble"
+      ? (s.Duration * 0.5) / s.Rounds
+      : 0;
 export function Preview({ s, strip = false, ratio = 0.75, span = 1240 }) {
   const ref = useRef(),
     hover = useRef(false);
@@ -48,7 +63,7 @@ export function Preview({ s, strip = false, ratio = 0.75, span = 1240 }) {
       if (!live) return;
       if (!hover.current) {
         if (thumbs.has(key)) c.drawImage(thumbs.get(key), 0, 0);
-        else frame(s.name === "Gravity" ? s.Duration * 0.4 : 0);
+        else frame(posterTime(s));
         return;
       }
       if (!start) start = ts;
@@ -84,7 +99,7 @@ export function Preview({ s, strip = false, ratio = 0.75, span = 1240 }) {
               .then(() => {
                 if (!live) return;
                 if (!thumbs.has(key)) {
-                  frame(s.name === "Gravity" ? s.Duration * 0.4 : 0);
+                  frame(posterTime(s));
                   let cached = document.createElement("canvas");
                   cached.width = canvas.width;
                   cached.height = canvas.height;
@@ -154,7 +169,7 @@ export function Library({
     [help, helpOpen] = useState(false),
     [detail, select] = useState("");
   const picks = filter === "UI picks",
-    second = filter === "51–100";
+    batch = batches.find((b) => b.title === filter);
   const all = [...custom, ...presets];
   const filtered = all.filter((p) => {
     const id = p.title || label(p);
@@ -165,7 +180,7 @@ export function Library({
       (filter === "All" ||
         filter === dimension(p.name) ||
         (picks && !p.title && names.indexOf(id) < 12) ||
-        (second && !p.title && names.indexOf(id) >= 50) ||
+        (batch && !p.title && batch.ids.includes(id)) ||
         (filter === "Favorites" && fav.includes(id)) ||
         (filter === "Saved" && p.title))
     );
@@ -173,7 +188,7 @@ export function Library({
   const scroll = useRef();
   const groups = detail
     ? { [detail]: [detail] }
-    : picks || second
+    : picks || batch
       ? { [filter]: Object.values(categories).flat() }
       : { Saved: [], ...categories };
   const deep = detail || q || filter !== "All";
@@ -236,7 +251,7 @@ export function Library({
                 {[
                   "All",
                   "UI picks",
-                  "51–100",
+                  ...batches.map((b) => b.title),
                   "Favorites",
                   "Saved",
                   "2D",
@@ -292,21 +307,24 @@ export function Library({
                 >
                   {t("UI picks")}
                 </button>
-                <button
-                  aria-pressed={second}
-                  onClick={() => {
-                    search("");
-                    resetFilter(second ? "All" : "51–100");
-                  }}
-                >
-                  51–100
-                </button>
+                {batches.map(({ title }) => (
+                  <button
+                    key={title}
+                    aria-pressed={title === filter}
+                    onClick={() => {
+                      search("");
+                      resetFilter(title === filter ? "All" : title);
+                    }}
+                  >
+                    {title}
+                  </button>
+                ))}
                 {Object.keys(categories).map((a) => (
                   <button
                     key={a}
-                    aria-pressed={!picks && !second && a === cat}
+                    aria-pressed={!picks && !batch && a === cat}
                     onClick={(e) => {
-                      if (picks || second) resetFilter("All");
+                      if (picks || batch) resetFilter("All");
                       category(a);
                       e.target.scrollIntoView({
                         block: "nearest",

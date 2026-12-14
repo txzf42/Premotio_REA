@@ -1,3 +1,4 @@
+import { ids, count } from "./catalog.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -220,6 +221,26 @@ try {
   await choose(b, "Import project", sample);
   await b.locator(".shelf").waitFor();
   assert.equal(await b.locator(".track .slot").count(), 100);
+  // 用仓库中原有的十二镜头示例包检查旧版兼容性，再往返全部新增编号。
+  await click(b, "Projects");
+  await choose(b, "Import project", "previews/产品界面精选.motion.zip");
+  await b.locator(".shelf").waitFor();
+  assert.equal(await b.locator(".track .slot").count(), 12);
+  const c = await open(url + "?demo=all");
+  await click(c, "Pause");
+  await click(c, "Project menu");
+  const bundle = await download(c, "Export project");
+  const all = await unpack(bundle);
+  assert.deepEqual(
+    all.project.shots.map((s) => s.presetId),
+    ids,
+  );
+  assert.equal(all.assets.length, 9);
+  await click(b, "Projects");
+  await choose(b, "Import project", bundle);
+  await b.locator(".shelf").waitFor();
+  assert.equal(await b.locator(".track .slot").count(), count);
+  await c.close();
   assert.deepEqual(errors, []);
   console.log(
     "项目包跨浏览器导入、100 镜头素材去重、混合素材逐字节核对、刷新后重新导出视频、同名保护和损坏包拦截通过",

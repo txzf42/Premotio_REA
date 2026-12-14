@@ -1,3 +1,4 @@
+import { count, familiesCount } from "./catalog.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -35,11 +36,11 @@ try {
   await page.goto(url + "?demo=ui");
   await click("Pause");
   const families = await covers();
-  assert.equal(families.length, 29);
+  assert.equal(families.length, familiesCount);
   async function checkLibrary(shots) {
     assert.equal(
       await page.locator(".library .title small").innerText(),
-      "100",
+      String(count),
     );
     assert.deepEqual(await covers(), families);
     assert.equal(await page.locator(".track .slot").count(), shots);
@@ -139,7 +140,10 @@ try {
   await saved();
   await page.reload();
   await saved();
-  assert.equal(await page.locator(".library .title small").innerText(), "101");
+  assert.equal(
+    await page.locator(".library .title small").innerText(),
+    String(count + 1),
+  );
   await page.getByText("My preset", { exact: true }).click();
   await saved();
   await click("Media");

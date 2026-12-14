@@ -1,3 +1,4 @@
+import { flyby, collage, mosaic, fold } from "./layouts";
 import { frames, magazine, flex, wall, track } from "./showcase";
 import { clamp, ease, mod, step } from "./model";
 import { gravityCards, randomGenerator } from "./gravity";
@@ -8,6 +9,9 @@ const mix = (a, b, t) => a + (b - a) * t;
 
 // 按独立图层计算变换。每个镜头仅依赖时间和参数，播放、任意定位和导出共享同一计算过程。
 const layouts = {
+  Flyby: flyby,
+  Collage: collage,
+  Mosaic: mosaic,
   Frames: frames,
   Magazine: magazine,
   Flex: flex,
@@ -262,6 +266,7 @@ export function motion(s, context) {
       break;
     }
     case "Flip": {
+      if (s.presetId && s.presetId !== "Flip 01") return fold(s, context);
       const vert = ["Up", "Down"].includes(D),
         q = step(u * n, s),
         f = mod(q),
@@ -294,7 +299,7 @@ export function motion(s, context) {
       view(100000 / s.Perspective);
       card(i, 0, 0, w, w / ratio(i), {
         rx: s.Axis === "X" ? angle : 0,
-        ry: s.Axis === "Y" ? angle : 0,
+        ry: s.Axis === "Y" ? -angle : 0,
       });
       break;
     }
@@ -323,11 +328,12 @@ export function motion(s, context) {
       break;
     }
     case "Scale": {
-      const q = u * n * (s.Style === "Recede" ? -1 : 1),
+      const recede = s.Style === "Recede",
+        q = u * n,
         layers = s["Layers alive"];
       for (let j = Math.ceil(layers); j >= 0; j--) {
-        const i = mod(floor(q) - j, n),
-          age = clamp((j + mod(q)) / layers),
+        const i = mod(floor(q) + (recede ? j + 1 + Math.floor(layers) : -j), n),
+          age = clamp((j + (recede ? 1 - mod(q) : mod(q))) / layers),
           z = ease(age, s);
         const w = ((fit(i, W, H) * s["Full size"]) / 100) * z,
           h = w / ratio(i);
@@ -344,8 +350,8 @@ export function motion(s, context) {
       break;
     }
     case "Wipe": {
-      const q = step(u * n, s),
-        f = mod(q),
+      const q = u * n,
+        f = ease(mod(q) / (1 - s.Hold), s),
         i = mod(floor(q), n),
         v = ["Up", "Down"].includes(D);
       const angle = s.Shape === "Angle" ? -s["Edge angle"] * rad : 0;
@@ -357,13 +363,47 @@ export function motion(s, context) {
         const k = mod(i + j, n),
           w = (s["Media fit"] === "Fit" ? fit(k, W, H) : W) * size,
           h = s["Media fit"] === "Fit" ? w / ratio(k) : H * size;
-        card(k, 0, 0, w, h, {
-          zoom: 1 + ((j ? 1 : 1 - f) * s["Settle zoom"]) / 100,
-          mask: j
-            ? [dx, dy, f, s.Shape === "Angle" ? s["Edge glow"] : 0]
-            : null,
-          feather: s.Shape === "Edge" ? s.Feather / 100 : 0,
-        });
+        const shape = s.Shape,
+          mode = { Box: 1, Center: 2, Split: 3, Blinds: 4, Tiles: 5 }[shape];
+        const sizeFactor = j && shape === "Pop" ? f : 1;
+        const shift = j && shape === "Rise" ? f - 1 : 0;
+        card(
+          k,
+          shift * dx * w,
+          shift * dy * h,
+          w * sizeFactor,
+          h * sizeFactor,
+          {
+            alpha: j && shape === "Fade" ? f : 1,
+            zoom:
+              1 +
+              ((shape === "Fade"
+                ? j
+                  ? 1.5 - f * 0.5
+                  : 1 - f * 0.5
+                : j
+                  ? 1
+                  : 1 - f) *
+                s["Settle zoom"]) /
+                100,
+            crop:
+              shape === "Fade"
+                ? [
+                    (k % 2 ? 1 : -1) *
+                      (j ? 1.5 - f * 0.5 : 1 - f * 0.5) *
+                      s["Settle zoom"] *
+                      0.0036,
+                    0,
+                  ]
+                : null,
+            reveal: j && mode && f < 1 ? [mode, f, s.Parts, s.Spread] : null,
+            mask:
+              j && f < 1 && (mode || shape === "Angle" || shape === "Edge")
+                ? [dx, dy, f, shape === "Angle" ? s["Edge glow"] : 0]
+                : null,
+            feather: s.Shape === "Edge" ? s.Feather / 100 : 0,
+          },
+        );
       }
       break;
     }

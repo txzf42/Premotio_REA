@@ -286,6 +286,7 @@ function Curve({ s, patch }) {
           "sine.inOut",
           "back.out",
           "expo.inOut",
+          "expo.out",
           ...[1, 2, 3, 4].flatMap((i) =>
             ["in", "out", "inOut"].map((e) => "power" + i + "." + e),
           ),
@@ -342,6 +343,29 @@ function Curve({ s, patch }) {
       </svg>
     </>
   );
+}
+function visibleControl(s, k) {
+  if (s.name === "Mosaic") {
+    if (["Rounds", "Scatter", "Order"].includes(k))
+      return s.Mode === "Assemble";
+    if (k === "Visible share") return s.Mode === "Pop";
+    if (k === "Dimming") return s.Mode === "Spotlight";
+  }
+  if (s.name === "Track") {
+    if (["Track height", "Corner bend"].includes(k))
+      return s.Track === "Racetrack";
+    if (["Outer ring width", "Hero scale", "Banking", "Hero float"].includes(k))
+      return s.Track === "Disk";
+    if (["Tube radius", "Centre squeeze", "Dives per lap"].includes(k))
+      return s.Track === "Torus";
+  }
+  if (s.name === "Wipe") {
+    if (["Edge angle", "Edge glow"].includes(k)) return s.Shape === "Angle";
+    if (k === "Feather") return s.Shape === "Edge";
+    if (["Parts", "Spread"].includes(k))
+      return ["Tiles", "Blinds"].includes(s.Shape);
+  }
+  return true;
 }
 export function Inspector({
   s,
@@ -475,55 +499,64 @@ export function Inspector({
       if (r[k]) {
         const [, min, max] = r[k];
         const unit =
-          (k === "Card size" &&
-            ["Stack", "Bloom", "Snap", "Frames"].includes(n)) ||
-          [
-            "Page size",
-            "Resting curl",
-            "Turn bend",
-            "Light",
-            "Ambient",
-            "Curvature",
-            "Full size",
-            "Settle zoom",
-            "Frame size",
-            "Size",
-            "Image size",
-            "Feather",
-            "Box size",
-            "Motion blur",
-            "Travel",
-            "Drift amount",
-            "Pivot",
-            "Swing scale",
-            "Lens length",
-            "Zoom",
-          ].includes(k) ||
-          (k === "Spread" && n === "Parallax")
-            ? "%"
-            : (k === "Spread" && n === "Bloom") ||
-                /Turn$|turn|twist|lean|Spin in|Pitch|Yaw|^Tilt$|^Bend$/.test(k)
-              ? "°"
-              : /Rest|Drop every/.test(k)
-                ? "s"
-                : /Angle|tilt|Rotate|Twist|Elevation|angle/.test(k)
-                  ? "°"
-                  : /Shift|Perspective|Flat|speed|Weave|Spacing|Plane size|Breathing gaps|Reflection|Pull back|Path (width|height)|Row height|Thumbnail|Focus size|Amount|Reach/.test(
+          n === "Collage" && k === "Pull back"
+            ? "×"
+            : n === "Flyby" && ["Travel", "Sink"].includes(k)
+              ? "px"
+              : n === "Collage" &&
+                  ["Gap", "Fill", "Depth in flight"].includes(k)
+                ? "%"
+                : (k === "Card size" &&
+                      ["Stack", "Bloom", "Snap", "Frames"].includes(n)) ||
+                    [
+                      "Page size",
+                      "Resting curl",
+                      "Turn bend",
+                      "Light",
+                      "Ambient",
+                      "Curvature",
+                      "Full size",
+                      "Settle zoom",
+                      "Frame size",
+                      "Size",
+                      "Image size",
+                      "Feather",
+                      "Box size",
+                      "Motion blur",
+                      "Travel",
+                      "Drift amount",
+                      "Pivot",
+                      "Swing scale",
+                      "Lens length",
+                      "Zoom",
+                    ].includes(k) ||
+                    (k === "Spread" && n === "Parallax")
+                  ? "%"
+                  : (k === "Spread" && n === "Bloom") ||
+                      /Bank|Turn$|turn|twist|lean|Spin in|Pitch|Yaw|^Tilt$|^Bend$/.test(
                         k,
-                      ) ||
-                      (k === "Gap" && n === "Marquee")
-                    ? "%"
-                    : /Duration|Offset/.test(k)
+                      )
+                    ? "°"
+                    : /Rest|Drop every/.test(k)
                       ? "s"
-                      : /scale|Slab size|Pop/.test(k)
-                        ? "×"
-                        : /size|radius|Gap|Width|Height|distance|Distance|Radius|bow|height|gap|Fall|blur|Smear|Split/.test(
+                      : /Angle|tilt|Rotate|Twist|Elevation|angle/.test(k)
+                        ? "°"
+                        : /Shift|Perspective|Flat|speed|Weave|Spacing|Plane size|Breathing gaps|Reflection|Pull back|Path (width|height)|Row height|Thumbnail|Focus size|Amount|Reach/.test(
                               k,
-                            )
-                          ? "px"
-                          : "";
+                            ) ||
+                            (k === "Gap" && n === "Marquee")
+                          ? "%"
+                          : /Duration|Offset/.test(k)
+                            ? "s"
+                            : /scale|Slab size|Pop|squeeze/.test(k)
+                              ? "×"
+                              : /size|radius|Gap|Width|Height|distance|Distance|Radius|bow|height|gap|Fall|blur|Smear|Split/.test(
+                                    k,
+                                  )
+                                ? "px"
+                                : "";
         const step =
-          ["Spin", "Drop every", "Rest"].includes(k) ||
+          ["Spin", "Drop every", "Rest", "Layers alive"].includes(k) ||
           (max <= 3 && min < 1 && !["Turns", "Rolls per shot"].includes(k))
             ? 0.01
             : k === "Offset"
@@ -546,14 +579,16 @@ export function Inspector({
         );
       }
       const items =
-        k === "Axis" && n === "Spin"
-          ? ["X", "Y"]
-          : k === "Direction" && n === "Stack"
-            ? ["Up", "Down", "Left", "Right", "Diagonal"]
-            : k === "Direction" &&
-                ["Carousel", "Deck", "Flip", "Wipe"].includes(n)
-              ? ["Up", "Down", "Left", "Right"]
-              : options[k];
+        k === "Mode" && n === "Mosaic"
+          ? ["Assemble", "Pop", "Spotlight"]
+          : k === "Axis" && n === "Spin"
+            ? ["X", "Y"]
+            : k === "Direction" && n === "Stack"
+              ? ["Up", "Down", "Left", "Right", "Diagonal"]
+              : k === "Direction" &&
+                  ["Carousel", "Deck", "Flip", "Wipe"].includes(n)
+                ? ["Up", "Down", "Left", "Right"]
+                : options[k];
       return (
         <Row
           key={k}
@@ -683,13 +718,7 @@ export function Inspector({
               >
                 {str
                   .split("|")
-                  .filter((k) =>
-                    n === "Track" && s.Track !== "Racetrack"
-                      ? !["Track height", "Corner bend"].includes(k)
-                      : n !== "Wipe" ||
-                        i !== 3 ||
-                        (k === "Feather") === (s.Shape === "Edge"),
-                  )
+                  .filter((k) => visibleControl(s, k))
                   .map(field)}
               </Fold>
             ),
@@ -699,7 +728,7 @@ export function Inspector({
             .filter(
               (k) =>
                 r[k] &&
-                !(n === "Track" && s.Track === "Mobius" && k === "Hold"),
+                !(n === "Track" && s.Track !== "Racetrack" && k === "Hold"),
             )
             .map(field)}
           <Row

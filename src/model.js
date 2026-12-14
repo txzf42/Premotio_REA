@@ -9,8 +9,8 @@ export const samples = Array.from({ length: 9 }, (_, i) =>
 );
 export const screens = samples.map((_, i) => "/showcase/" + (i + 1) + ".svg");
 export const categories = {
-  Carousels: ["Coverflow", "Carousel", "Carousel 3D", "Wall", "Track"],
-  Grids: ["Grid", "Bento", "Frames"],
+  Carousels: ["Coverflow", "Carousel", "Carousel 3D", "Wall", "Track", "Flyby"],
+  Grids: ["Grid", "Bento", "Frames", "Collage", "Mosaic"],
   Decks: ["Stack", "Deck", "Snap", "Bloom", "Magazine"],
   Rows: ["Marquee", "Roll", "Filmstrip", "Film", "Trail", "Tunnel", "Flex"],
   Reveals: ["Wipe", "Scale", "Flicker"],
@@ -21,6 +21,19 @@ export const categories = {
 };
 // 旧项目只记录系列名。新项目独立保存原站编号，变更参数不影响预设身份。
 export const names = Object.keys(catalog);
+// 排期用从一开始的闭区间，筛选和演示共享边界。
+export const batches = [
+  ["second", 51, 100],
+  ["third", 101, 180],
+  ["fourth", 181, 250],
+  ["fifth", 251, 313],
+]
+  .filter(([, , last]) => last <= names.length)
+  .map(([key, first, last]) => ({
+    key,
+    title: first + "–" + last,
+    ids: names.slice(first - 1, last),
+  }));
 const original = { Grid: "08", Bloom: "02", Wheel: "02" };
 export function label(value) {
   if (typeof value === "object") return value.presetId || label(value.name);
@@ -29,6 +42,7 @@ export function label(value) {
 export const dimension = (n) =>
   [
     "Grid",
+    "Mosaic",
     "Frames",
     "Marquee",
     "Filmstrip",
@@ -62,6 +76,21 @@ export const transitions = [
 const shifts = "Shift X|Shift Y",
   rotations = "Rotate X|Rotate Y|Rotate Z|" + shifts;
 export const sections = {
+  Collage: [
+    "Gap|Corner radius|Seed",
+    "Depth in flight",
+    "Camera route|Fill|Pull back|Perspective",
+  ],
+  Mosaic: [
+    "Columns|Rows (0 = auto)|Gap|Corner radius|Seed",
+    "Mode|Rounds|Scatter|Order|Visible share|Dimming",
+  ],
+  Flyby: [
+    "Count|Card size|Corner radius",
+    "Direction|Travel|Path angle|Sink|Yaw|Bank",
+    "Camera distance|Perspective|" + shifts,
+    "Fade out",
+  ],
   Frames: [
     "Card size|Gap|Corner radius",
     "Direction|Rows per step|Row sweep",
@@ -86,8 +115,8 @@ export const sections = {
     "Edge fade|Depth fade",
   ],
   Track: [
-    "Track|Count|Card size|Corner radius|Track width|Track height|Corner bend",
-    "Direction",
+    "Track|Count|Card size|Corner radius|Track width|Track height|Corner bend|Outer ring width|Hero scale|Tube radius|Centre squeeze",
+    "Direction|Banking|Hero float|Dives per lap",
     "Pitch|Yaw|Camera distance|Perspective|Shift X|Shift Y",
     "Depth fade",
   ],
@@ -157,7 +186,7 @@ export const sections = {
     "Media fit|Count|Frame size|Corner radius|Shape",
     "Direction|Settle zoom",
     null,
-    "Edge angle|Edge glow|Feather",
+    "Edge angle|Edge glow|Feather|Parts|Spread",
   ],
   Flicker: [
     "Cuts|Size|Corner radius",
@@ -228,21 +257,33 @@ export const sections = {
   ],
 };
 export const options = {
+  Order: ["Row", "Random"],
   "Strip runs": ["Horizontal", "Vertical"],
   Layout: ["Hero-left", "Hero-right", "Hero-top", "Hero-bottom"],
-  Track: ["Mobius", "Racetrack"],
+  Track: ["Mobius", "Racetrack", "Disk", "Torus"],
   "Lanes run": ["Horizontal", "Vertical"],
   Lane: ["Horizontal", "Vertical"],
   "Grow from": ["Center", "Left", "Right", "Top", "Bottom"],
   Style: ["Bloom", "Recede"],
-  Shape: ["Angle", "Edge"],
+  Shape: [
+    "Angle",
+    "Edge",
+    "Blinds",
+    "Box",
+    "Fade",
+    "Tiles",
+    "Rise",
+    "Split",
+    "Pop",
+    "Center",
+  ],
   Change: ["Off", "Scale", "Drift"],
   Pacing: ["Equal", "Eased"],
   "Drift direction": ["Up", "Down", "Left", "Right"],
 
   "Media fit": ["Fit", "Fill"],
   "Image fit": ["Fill", "Fit"],
-  "Steady drift": ["Off", "Left", "Right", "Up", "Down"],
+  "Steady drift": ["Off", "Up-left", "Left", "Right", "Up", "Down"],
   Axis: ["Horizontal", "Vertical"],
   Motion: ["Continuous", "Stepped"],
   Direction: ["Forward", "Reverse"],
@@ -389,6 +430,7 @@ export function ease(t, s) {
   t = clamp(t);
   let e = s.Ease;
   if (t === 0 || t === 1) return t;
+  if (e === "expo.out") return 1 - 2 ** (-10 * t);
   if (e === "expo.inOut")
     return t < 0.5 ? 2 ** (20 * t - 10) / 2 : 1 - 2 ** (10 - 20 * t) / 2;
   if (e === "Bezier") {

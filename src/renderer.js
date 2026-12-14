@@ -1,3 +1,4 @@
+import { ring } from "./layouts";
 import { motion } from "./motions";
 import { loadFont } from "./fonts";
 import * as T from "three";
@@ -120,6 +121,10 @@ void main(){
    p.z+=delta*sin(angle*.5)*.5;
    light=1.-curl.w*(1.-cos(angle));
  }
+ if(curl.x==5.){
+   float a=p.y/curl.y;
+   p.y=sin(a)*curl.y;p.z=(cos(a)-1.)*curl.y;
+ }
  if(curl.x==2.){
  float a=p.x/curl.y;
  // 胶片同样只保留圆筒的正面部分，避免小半径下发生自遮挡。
@@ -150,7 +155,7 @@ void main(){
 }`;
 const fragmentShader = `
 uniform sampler2D picture;
-uniform vec2 size,fit,flip,pan;uniform vec4 mask;uniform float feather;
+uniform vec2 size,fit,flip,pan,crop;uniform vec4 mask,reveal;uniform float feather;
 uniform float radius,opacity,shade,reflecting,wire,grid,blur,cut;
 uniform vec3 wireColor;
 varying vec2 v; varying float light;
@@ -162,14 +167,35 @@ void main(){
  float alpha=1.-smoothstep(-aa*.6,aa*.6,dist);
  vec2 shifted=v+pan;
  if(any(lessThan(shifted,vec2(0.)))||any(greaterThan(shifted,vec2(1.))))discard;
- vec2 uv=(shifted-.5)*fit*flip*vec2(1.,-1.)+.5;
+ vec2 uv=(shifted-.5)*fit*flip*vec2(1.,-1.)+.5+crop;
  vec4 c=texture2D(picture,uv);
- if(dot(mask.xy,mask.xy)>0.){
+ if(reveal.x==0.&&dot(mask.xy,mask.xy)>0.){
   vec2 plane=mask.xy*size;
   float edge=mask.z-.5-dot(v-.5,plane)/(abs(plane.x)+abs(plane.y));
   float aa=max(fwidth(edge),feather);
   alpha*=smoothstep(-aa*.5,aa*.5,edge);
   c.rgb+=mask.w*.7*exp(-abs(edge)*140.);
+ }
+ // 遮罩在卡片局部坐标中计算，切换画幅不改变分块数量和展开方向。
+ if(reveal.x>0.){
+   float f=reveal.y;
+   vec2 pos=abs(v-.5)*2.;
+   bool vertical=abs(mask.y)>.5;
+   float distanceToEdge=0.;
+   if(reveal.x==1.)distanceToEdge=f-max(pos.x,pos.y);
+   if(reveal.x==2.)distanceToEdge=f-(vertical?pos.y:pos.x);
+   if(reveal.x==3.)distanceToEdge=(vertical?pos.y:pos.x)+f-1.;
+   if(reveal.x>=4.){
+     float parts=reveal.z;
+     vec2 index=floor(v*parts)/max(1.,parts-1.);
+     vec2 cell=abs(fract(v*parts)-.5)*2.;
+     float delay=reveal.x==4.?(vertical?index.y:index.x):(index.x+index.y)*.5;
+     if(mask.x+mask.y<0.)delay=1.-delay;
+     float progress=clamp((f-delay*reveal.w)/max(.001,1.-reveal.w),0.,1.);
+     distanceToEdge=progress-(reveal.x==4.?(vertical?cell.y:cell.x):max(cell.x,cell.y));
+   }
+   float aa=max(.0001,fwidth(distanceToEdge));
+   alpha*=smoothstep(-aa*.5,aa*.5,distanceToEdge);
  }
  if(blur>0.){vec2 z=blur/size; c=(c+texture2D(picture,uv+z)+texture2D(picture,uv-z)+texture2D(picture,uv+vec2(-z.x,z.y))+texture2D(picture,uv+vec2(z.x,-z.y)))*.2;}
  if(wire>0.){vec2 b=abs(fract(v*grid-.5)-.5)/max(fwidth(v*grid),vec2(.0001));float line=1.-smoothstep(.25,1.,min(b.x,b.y));c.rgb=mix(c.rgb,wireColor,line*wire);c.a=max(c.a,line*wire);}
@@ -192,7 +218,7 @@ let used = 0;
 function mesh() {
   if (!pool[used]) {
     const uniforms = Object.fromEntries(
-      "origin angles rig size viewport shift curl focal bounds picture fit flip radius opacity shade reflecting wire grid wireColor blur cut magnify mask feather pan"
+      "origin angles rig size viewport shift curl focal bounds picture fit flip radius opacity shade reflecting wire grid wireColor blur cut magnify mask feather pan reveal crop"
         .split(" ")
         .map((k) => [k, { value: 0 }]),
     );
@@ -382,15 +408,17 @@ function render(s, t, w, h, playing, aspect) {
     let m = mesh();
     m.visible = true;
     m.geometry =
-      o.curl?.[0] === 4
-        ? fabric
-        : o.bounds
-          ? o.curl[0] > 0
-            ? rollY
-            : rollX
-          : o.curl
-            ? curved
-            : plane;
+      o.curl?.[0] === 5
+        ? rollY
+        : o.curl?.[0] === 4
+          ? fabric
+          : o.bounds
+            ? o.curl[0] > 0
+              ? rollY
+              : rollX
+            : o.curl
+              ? curved
+              : plane;
     let r =
       (((el.videoWidth || el.naturalWidth) /
         (el.videoHeight || el.naturalHeight)) *
@@ -408,6 +436,7 @@ function render(s, t, w, h, playing, aspect) {
       bounds: o.bounds || [0, 1],
       picture: tex,
       fit: [Math.min(1, 1 / r) / (o.zoom || 1), Math.min(1, r) / (o.zoom || 1)],
+      reveal: o.reveal || [0, 0, 0, 0],
       mask: o.mask || [0, 0, 0, 0],
       feather: o.feather || 0,
       magnify,
@@ -422,6 +451,7 @@ function render(s, t, w, h, playing, aspect) {
       blur: o.blur || 0,
       cut: o.cut || 0,
       pan: o.pan || [0, 0],
+      crop: o.crop || [0, 0],
     };
     for (const k in values) m.material.uniforms[k].value = values[k];
   }
@@ -453,8 +483,9 @@ function render(s, t, w, h, playing, aspect) {
         len = route.length,
         q = u * len,
         j = floor(q),
-        f = step(q, s) - j,
-        b = sin(pi * mod(q)) ** 2;
+        leg = clamp((mod(q) - s.Hold) / (1 - s.Hold)),
+        f = ease(leg, s),
+        b = sin(pi * leg) ** 2;
       const r1 = route[j],
         r2 = route[(j + 1) % len];
       // 根据实际路径速度驱动镜头弯曲，停靠期间保持平直。
@@ -463,6 +494,10 @@ function render(s, t, w, h, playing, aspect) {
       let cx = (r1 % 7) + ((r2 % 7) - (r1 % 7)) * f,
         cy = floor(r1 / 7) + (floor(r2 / 7) - floor(r1 / 7)) * f;
       const drift = s["Steady drift"];
+      if (drift === "Up-left") {
+        cx = (route[0] % 7) + 7 * u;
+        cy = floor(route[0] / 7) + 7 * u;
+      }
       cx += ({ Left: -1, Right: 1 }[drift] || 0) * sin(a);
       cy += ({ Up: -1, Down: 1 }[drift] || 0) * sin(a);
       const zoom = Math.max(0.15, 1 - b * s["Pull back"] * 0.01),
@@ -525,15 +560,19 @@ function render(s, t, w, h, playing, aspect) {
               : progress(q)) *
               sign *
               (s.Alternate && l % 2 ? -1 : 1) +
-            (s.Offsets[l] / 100) * (vert ? -1 : 1);
+            (s.Offsets[l] / 100) * (vert || s.laneLayout ? -1 : 1);
         const count = Math.ceil((W + H) / dx / 2) + 1;
         for (let j = round(-move) - count; j <= round(-move) + count; j++) {
-          let z = (j + move) * dx,
+          const z = (j + move) * dx,
+            bow = s["Lane bow"] * (1 - (s["Bow breathing"] * (1 - cos(a))) / 2),
+            side = l % 2 === 0 ? -1 : 1,
             v =
               (l - (lanes - 1) / 2) * dy +
-              s["Lane bow"] * (z / W) ** 2 * (1 + sin(a) * s["Bow breathing"]);
-          const i =
-            lanes === 2
+              side * bow * (1 - ((2 * z) / W) ** 2);
+          const i = s.laneLayout
+            ? (mod(j, n) % Math.max(1, s.lanePeriod || n)) +
+              l * Math.ceil(list.length / lanes)
+            : lanes === 2
               ? l === 1 && mod(j + 1, n) === 0
                 ? 1
                 : mod(j + 1, n) + 4 * l
@@ -543,7 +582,12 @@ function render(s, t, w, h, playing, aspect) {
           card(i, vert ? v : z, vert ? z : v, width, height, {
             rz:
               (s["Cards upright"] ? -s.Angle : 0) * rad +
-              sin((i + l * 9) * s.Seed * 131) * s["Card tilt"] * rad,
+              Math.atan((-side * 8 * bow * z) / (W * W)) +
+              (s.Seed === 4 && s.laneLayout && lanes === 1
+                ? [-13.2, 6.8, 14.7, 15.1, 14.1, 8.3, 10.7, -1.1][i % 8] / 16
+                : sin((i + l * 9) * s.Seed * 131)) *
+                s["Card tilt"] *
+                rad,
           });
         }
       }
@@ -645,7 +689,14 @@ function render(s, t, w, h, playing, aspect) {
         half = (extent * s.Flat) / 200,
         away = s.Curl === "Away",
         R = s["Drum radius"],
-        flat = half * (1 - 0.01 * s["Bend with speed"] * abs(sin(pi * q)));
+        flat =
+          s.presetId === "Roll 04"
+            ? half +
+              (extent / 2 - half) *
+                s["Bend with speed"] *
+                0.01 *
+                (1 - abs(sin(pi * q)))
+            : half * (1 - 0.01 * s["Bend with speed"] * abs(sin(pi * q)));
       // 按最大伸展状态固定缩放，避免变速时整个卷轴忽大忽小。
       const roll = rollLimits(half, R, focal, away, extent);
       const limit =
@@ -656,11 +707,14 @@ function render(s, t, w, h, playing, aspect) {
       );
       const spans = heights.map((h, i) => (vertical ? h : C * ratio(-i)));
       const breadth = vertical ? C : Math.max(...heights);
-      const scale = Math.min(
-        1,
-        (extent * 0.49) / roll.projected,
-        (across * 0.98) / (breadth * roll.magnification),
-      );
+      const scale =
+        s.presetId === "Roll 04"
+          ? Math.min(1, (across * 0.98) / breadth)
+          : Math.min(
+              1,
+              (extent * 0.49) / roll.projected,
+              (across * 0.98) / (breadth * roll.magnification),
+            );
       const period = spans.reduce((sum, v) => sum + v + G, 0);
       const start = -spans[0] / 2 - (q * period) / n;
       let edge = start + floor((-limit.arc - start) / period) * period;
@@ -766,7 +820,12 @@ function render(s, t, w, h, playing, aspect) {
       const vertical = ["Up", "Down"].includes(D),
         dir = ["Down", "Right"].includes(D) ? 1 : -1;
       const q = step(u * n, s),
+        modern = s.presetId && s.presetId !== "Deck 01",
         d = ((vertical ? H : W) * s.Spacing) / 100;
+      if (modern) {
+        focal = s["Camera distance"];
+        magnify = 100000 / (s.Perspective * focal);
+      }
       // 同一张卡翻过侧面后露出背图，中央卡片在落位时略微放大。
       for (let j = floor(q) - 4; j <= floor(q) + 5; j++) {
         let k = mod(j, n),
@@ -774,23 +833,27 @@ function render(s, t, w, h, playing, aspect) {
           v = dv * d,
           f = clamp(1 - abs(dv)),
           flip = s.Flip === "Vertical";
-        const angle = -dv * 110 * rad,
+        if (modern && s["Solo card"] && abs(dv) >= 1) continue;
+        const angle = -dv * (modern ? 100 : 110) * rad,
           side =
             cos(angle) + (flip === vertical ? (v * sin(angle)) / focal : 0) < 0;
         const size = C * (1 + (s["Focus scale"] - 1) * f);
         const front = k === 0 ? 0 : mod(3 - 2 * k, list.length),
           back = k === 0 ? 1 : mod(4 - 2 * k, list.length);
-        const i = s["Solo card"]
-          ? 0
-          : s["Two-sided"]
-            ? side
-              ? back
-              : front
-            : k;
+        const i = modern
+          ? mod(-j * dir, n) * (s["Two-sided"] ? 2 : 1) +
+            (s["Two-sided"] && side ? 1 : 0)
+          : s["Solo card"]
+            ? 0
+            : s["Two-sided"]
+              ? side
+                ? back
+                : front
+              : k;
         card(i, vertical ? 0 : v, vertical ? v : 0, size, size / ratio(i), {
           rx: flip ? angle : 0,
-          ry: flip ? 0 : -angle,
-          rz: s["Focus tilt"] * rad * f,
+          ry: flip ? 0 : modern ? angle : -angle,
+          rz: s["Focus tilt"] * rad * f * (modern ? -1 : 1),
           my: flip && side,
           mx: !flip && side,
         });
@@ -798,6 +861,24 @@ function render(s, t, w, h, playing, aspect) {
       break;
     }
     case "Ring": {
+      if (
+        s.presetId &&
+        !["Ring 01", "Ring 02", "Ring 04"].includes(s.presetId)
+      ) {
+        ring(s, {
+          u,
+          n,
+          sign,
+          ratio,
+          card,
+          view: (d, r, m) => {
+            focal = d;
+            rig = r;
+            magnify = m;
+          },
+        });
+        break;
+      }
       const vertical = s.Axis === "Vertical",
         q = progress(u * n),
         R = s.Radius;

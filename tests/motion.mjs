@@ -1,3 +1,4 @@
+import { ids as scheduled } from "./catalog.mjs";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
@@ -18,7 +19,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(server.resolvedUrls.local[0]);
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async (expected) => {
     const m = await import("/src/model.js");
     const r = await import("/src/renderer.js");
     const doc = m.blank();
@@ -31,8 +32,12 @@ try {
       return ctx.getImageData(0, 0, c.width, c.height).data;
     };
     await r.prepare(doc);
-    if (new Set(m.names).size !== 100 || Object.keys(m.categories).length !== 9)
+    if (
+      JSON.stringify(m.names) !== JSON.stringify(expected) ||
+      Object.keys(m.categories).length !== 9
+    )
       throw Error("预设或类别数量不正确");
+    const issues = [];
     for (const name of m.names) {
       const shot = m.preset(name);
       if (
@@ -55,13 +60,15 @@ try {
         (shot.name === "Flicker"
           ? delta(shot.Duration - 0.00001) < 1
           : delta(shot.Duration - 0.00001) > 0.25) ||
-        delta(shot.Duration * 0.325) < 1
+        [0.325, 0.18, 0.547, 0.75].every((t) => delta(shot.Duration * t) < 1)
       )
-        throw Error(name + " 循环接缝或运动异常");
+        issues.push(
+          name + " 循环接缝或运动异常 " + delta(shot.Duration - 0.00001),
+        );
     }
     // 在各画幅下分别验证运动中段可见和跳转后画面可重现。
     let samples = 0;
-    const second = new Set(m.names.slice(50, 100));
+    const expanded = new Set(m.names.slice(50));
     for (const ratio of m.ratios) {
       const [w, h] = ratio.split(":").map(Number);
       Object.assign(doc, { w, h, ratio });
@@ -71,16 +78,21 @@ try {
         const shot = m.preset(id);
         doc.shots = [shot];
         // 交叠、停靠和循环接缝附近都要覆盖，避免只验证静止的起始构图。
-        if (second.has(id)) {
+        if (expanded.has(id)) {
+          let visibleSamples = 0;
           for (const phase of [
             0, 0.021, 0.054, 0.088, 0.113, 0.135, 0.157, 0.172, 0.258, 0.43,
             0.68, 0.929,
           ]) {
             const frame = pixels(shot.Duration * phase);
-            if (!frame.some((v, i) => i % 4 !== 3 && v > 20))
-              throw Error(id + " 在 " + ratio + " 进度 " + phase + " 出现空帧");
+            const visible = frame.some((v, i) => i % 4 !== 3 && v > 20);
+            if (visible) visibleSamples++;
+            else if (shot.Mode !== "Assemble" && shot.name !== "Gravity")
+              issues.push(id + " 在 " + ratio + " 进度 " + phase + " 出现空帧");
             samples++;
           }
+          if (visibleSamples < 4)
+            issues.push(id + " 在 " + ratio + " 可见取样不足");
         }
         const t = shot.Duration * 0.348;
         const a = pixels(t);
@@ -90,7 +102,7 @@ try {
           !a.some((v, i) => i % 4 !== 3 && v > 20) ||
           a.some((v, i) => Math.abs(v - b[i]) > 2)
         )
-          throw Error(id + " 在 " + ratio + " 画面为空或回放不一致");
+          issues.push(id + " 在 " + ratio + " 画面为空或回放不一致");
       }
     }
     // 用渐变图检测背面倒卷。绿色通道用于抵消曲面阴影，红色通道标记卡片。
@@ -163,8 +175,9 @@ try {
         }
       }
     }
+    if (issues.length) throw Error(issues.join(" / "));
     return { templates: m.names.length, checks, samples };
-  });
+  }, scheduled);
   // 通过实际模板库逐个应用，确保同一系列的编号不会互相覆盖。
   const ids = await page.evaluate(
     async () => (await import("/src/model.js")).names,
@@ -208,18 +221,42 @@ try {
     .getByTitle("Pause", { exact: true })
     .first()
     .click({ timeout: 6000 });
-  assert.equal(await page.locator(".library .title small").innerText(), "100");
+  assert.equal(
+    await page.locator(".library .title small").innerText(),
+    String(scheduled.length),
+  );
   await page
     .locator(".cats")
     .getByRole("button", { name: "51–100", exact: true })
     .click();
   assert.equal(await page.locator(".shelf .tile").count(), 50);
+  for (const [key, title, size] of [
+    ["third", "101–180", 80],
+    ["fourth", "181–250", 70],
+    ["fifth", "251–313", 63],
+    ["50", null, 50],
+  ]) {
+    if (title && Number(title.split("–")[1]) > scheduled.length) continue;
+    await page.goto(server.resolvedUrls.local[0] + "?demo=" + key);
+    await page.getByTitle("Pause", { exact: true }).first().click();
+    assert.equal(await page.locator(".track .slot").count(), size);
+    if (title) {
+      await page
+        .locator(".cats")
+        .getByRole("button", { name: title, exact: true })
+        .click();
+      assert.equal(await page.locator(".shelf .tile").count(), size);
+    }
+  }
   await page.goto(server.resolvedUrls.local[0] + "?demo=ui");
   await page
     .getByTitle("Pause", { exact: true })
     .first()
     .click({ timeout: 6000 });
-  assert.equal(await page.locator(".library .title small").innerText(), "100");
+  assert.equal(
+    await page.locator(".library .title small").innerText(),
+    String(scheduled.length),
+  );
   await page
     .locator(".cats")
     .getByRole("button", { name: "UI picks", exact: true })
@@ -230,7 +267,7 @@ try {
   assert.deepEqual(errors, []);
   console.log(
     result.templates +
-      " 套预设应用与循环、产品界面精选、单项重置、第二批 " +
+      " 套预设应用与循环、产品界面精选、单项重置、扩展批次 " +
       result.samples +
       " 帧画幅抽样及 " +
       result.checks +

@@ -10,6 +10,9 @@ import { catalog } from "./model";
 
 // 内部参数名和预设编号保持稳定，翻译仅用于显示和搜索。
 const families = {
+  Collage: "拼贴",
+  Mosaic: "马赛克",
+  Flyby: "飞掠",
   Coverflow: "透视画廊",
   Carousel: "轮播",
   "Carousel 3D": "立体轮播",

@@ -29,6 +29,7 @@ import "./style.css";
 import {
   blank,
   names as ranked,
+  batches,
   label,
   preset,
   initialPreset,
@@ -54,18 +55,22 @@ const projects = db
   .sort((a, b) => b.modified - a.modified);
 // 演示只在编辑之后写入本地项目，不替换用户原有的作品。
 function demo(selection) {
-  if (["50", "ui", "100", "second"].includes(selection)) {
-    const ids =
-      selection === "second"
-        ? ranked.slice(50, 100)
-        : ranked.slice(0, selection === "ui" ? 12 : Number(selection));
+  const batch = batches.find((b) => b.key === selection);
+  if (
+    batch ||
+    ["50", "ui", "100", String(ranked.length), "all"].includes(selection)
+  ) {
+    if (selection === "all") selection = String(ranked.length);
+    const ids = batch
+      ? batch.ids
+      : ranked.slice(0, selection === "ui" ? 12 : Number(selection));
     return {
       ...blank(),
       title:
         selection === "ui"
           ? "UI showcase"
-          : selection === "second"
-            ? "Presets 51–100"
+          : batch
+            ? "Presets " + batch.title
             : selection + " presets",
       shots: ids.map((id) =>
         preset(id, selection === "ui" ? screens : samples),
@@ -822,22 +827,30 @@ function App() {
                 >
                   {t("Play first 50 presets")}
                 </button>
-                <button
-                  onClick={() => {
-                    openProject(demo("second"));
-                    play(true);
-                  }}
-                >
-                  {t("Play presets 51–100")}
-                </button>
-                <button
-                  onClick={() => {
-                    openProject(demo("100"));
-                    play(true);
-                  }}
-                >
-                  {t("Play all 100 presets")}
-                </button>
+                {batches.map(({ key, title }) => (
+                  <button
+                    key={key}
+                    onClick={() => {
+                      openProject(demo(key));
+                      play(true);
+                    }}
+                  >
+                    {cn ? "播放第 " + title + " 套" : "Play presets " + title}
+                  </button>
+                ))}
+                {[100, ranked.length].map((count) => (
+                  <button
+                    key={count}
+                    onClick={() => {
+                      openProject(demo(String(count)));
+                      play(true);
+                    }}
+                  >
+                    {cn
+                      ? "播放前 " + count + " 套"
+                      : "Play first " + count + " presets"}
+                  </button>
+                ))}
                 <button onClick={tourStart}>{t("Getting started")}</button>
               </div>
             )}

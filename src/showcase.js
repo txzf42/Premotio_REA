@@ -249,7 +249,9 @@ function lap(u, w, h, r) {
   }
   return [-w / 2 + r + d, -h / 2];
 }
-export function track(s, { u, n, sign, ratio, card, view }) {
+export function track(s, context) {
+  if (["Disk", "Torus"].includes(s.Track)) return orbitTrack(s, context);
+  const { u, n, sign, ratio, card, view } = context;
   const w = s["Track width"],
     mobius = s.Track === "Mobius",
     pitch = s.Pitch * rad,
@@ -285,6 +287,70 @@ export function track(s, { u, n, sign, ratio, card, view }) {
       rx: roll,
       my: mobius && facing < 0,
       alpha: 1 - s["Depth fade"] * clamp(0.5 - depth / w),
+    });
+  }
+}
+
+// 两层圆盘与环管上的卡片始终朝向相机，先变换中心，再按实际纵深绘制。
+function orbitTrack(s, { u, n, sign, ratio, card, view }) {
+  const disk = s.Track === "Disk",
+    pitch = s.Pitch * rad,
+    yaw = s.Yaw * rad,
+    time = ease(u, s) * tau * sign,
+    camera = s["Camera distance"],
+    r = s["Track width"] / 2;
+  view(camera, [0, 0, 0], 100000 / (camera * s.Perspective));
+  const planes = [];
+  const place = (i, x, y, z, rz = 0, scale = 1) => {
+    const depth = z * cos(pitch) - y * sin(pitch);
+    planes.push({ i, x, y: y * cos(pitch) + z * sin(pitch), depth, rz, scale });
+  };
+  if (disk) {
+    const inner = Math.max(1, Math.floor((n - 1) * 0.45)),
+      outer = Math.max(1, Math.round((n - 1) / 2));
+    place(0, 0, -s["Hero float"] * sin(time * 2), 0, 0, s["Hero scale"]);
+    for (const [start, count, radius] of [
+      [1, inner, r],
+      [inner + 1, outer, s["Outer ring width"] / 2],
+    ]) {
+      for (let j = 0; j < count; j++) {
+        const phase =
+            (j * tau) / count + time * (start === 1 || count % 2 ? 1 : 0.5),
+          a = phase + yaw;
+        place(
+          start + (start === 1 ? j : j % Math.ceil(count / 2)),
+          radius * sin(a),
+          0,
+          radius * cos(a),
+          cos(phase) * s.Banking * rad,
+        );
+      }
+    }
+  } else {
+    for (let i = 0; i < n; i++) {
+      const a = (i * tau) / n + time + yaw,
+        dive = a * s["Dives per lap"],
+        tube = s["Tube radius"];
+      const radius = r + tube * cos(dive);
+      const scale = 1 - (1 - s["Centre squeeze"]) * sin(dive / 2) ** 2;
+      place(
+        i < 9 ? i : i - 7,
+        radius * sin(a),
+        -tube * sin(dive),
+        radius * cos(a),
+        0,
+        scale,
+      );
+    }
+  }
+  for (const { i, x, y, depth, rz, scale } of planes.sort(
+    (a, b) => a.depth - b.depth,
+  )) {
+    const width = s["Card size"] * scale;
+    card(i, x, y, width, width / ratio(i), {
+      z: depth,
+      rz,
+      light: 1 - s["Depth fade"] * clamp(0.5 - depth / (2 * r)),
     });
   }
 }

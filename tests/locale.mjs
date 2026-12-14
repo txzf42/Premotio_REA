@@ -1,3 +1,4 @@
+import { count } from "./catalog.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -80,7 +81,10 @@ try {
   await button("关闭").click();
   await page.goto(url + "?demo=second");
   await page.getByTitle("暂停", { exact: true }).first().click();
-  assert.equal(await page.locator(".library .title small").innerText(), "100");
+  assert.equal(
+    await page.locator(".library .title small").innerText(),
+    String(count),
+  );
   await page
     .locator(".cats")
     .getByRole("button", { name: "51–100", exact: true })
