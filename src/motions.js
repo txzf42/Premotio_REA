@@ -1,3 +1,4 @@
+import { orbit, ripple, tour } from "./spatial";
 import { flyby, collage, mosaic, fold } from "./layouts";
 import { frames, magazine, flex, wall, track } from "./showcase";
 import { clamp, ease, mod, step } from "./model";
@@ -9,6 +10,9 @@ const mix = (a, b, t) => a + (b - a) * t;
 
 // 按独立图层计算变换。每个镜头仅依赖时间和参数，播放、任意定位和导出共享同一计算过程。
 const layouts = {
+  Tour: tour,
+  Orbit: orbit,
+  Ripple: ripple,
   Flyby: flyby,
   Collage: collage,
   Mosaic: mosaic,
@@ -70,45 +74,58 @@ export function motion(s, context) {
         turns = s["Steps per turn"],
         q = (step(u * turns, s) / turns) * sign;
       const [rx, ry, rz] = shifts;
+      const bladesInWorld = s.presetId && Number(s.presetId.slice(-2)) >= 4;
+      const camera = s["Camera distance"];
+      // 镜头视角以画布高度为基准。铰链沿平面法线偏移，转轴位置保持不变。
+      const lens = (10 * s["Lens length"]) / camera;
       view(
-        s["Camera distance"],
-        [-rx, ry, rz + u * s["Rolls per shot"] * tau],
-        (1000 * s["Lens length"]) / 100 / s["Camera distance"],
+        camera,
+        [
+          -rx,
+          ry,
+          rz + (bladesInWorld ? -context.phase : u) * s["Rolls per shot"] * tau,
+        ],
+        bladesInWorld ? (lens * H) / 2268 : lens,
       );
       const blades = [];
-      for (let j = 0; j < n; j++) {
-        const theta = (j / n + q) * tau,
-          r = s.Radius * ratio(j),
-          x = vert ? r * cos(theta) : 0,
-          y = vert ? 0 : r * cos(theta),
-          z = r * sin(theta);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n + q) * tau,
+          turn = a + s["Blade twist"] * rad;
+        const r = bladesInWorld
+          ? s.Radius * (vert ? 1 : -1)
+          : s.Radius * ratio(i);
+        const off = s["Hinge offset"];
+        const origin = r * cos(a) + off * (bladesInWorld ? -sin(a) : cos(turn));
+        const x = vert ? origin : 0,
+          y = vert ? 0 : origin;
+        const z = r * sin(a) + off * (bladesInWorld ? cos(a) : sin(turn));
         const depth = x * sin(ry) + (-y * sin(rx) + z * cos(rx)) * cos(ry);
-        const turn = theta + s["Blade twist"] * rad;
-        const face = vert
-          ? cos(turn) * cos(ry) * cos(rx) - sin(turn) * sin(ry)
-          : cos(turn) * cos(rx) - sin(turn) * sin(rx);
-        if (!s["Back faces"] && face < 0) continue;
-        blades.push({ i: j, x, y, z, turn, depth, back: face < 0 });
+        const normal = vert
+          ? -sin(turn) * sin(ry) + cos(turn) * cos(ry) * cos(rx)
+          : cos(turn - rx) * cos(ry);
+        const back = bladesInWorld
+          ? normal * camera + origin * sin(turn) - z * cos(turn) < 0
+          : (vert ? normal : cos(turn + rx)) < 0;
+        if (!s["Back faces"] && back) continue;
+        blades.push({ i, x, y, z, turn, depth, back });
       }
       for (const { i, x, y, z, turn, depth, back } of blades.sort(
         (a, b) => a.depth - b.depth,
       )) {
-        const off = s["Hinge offset"];
-        card(
-          i,
-          x + (vert ? off * cos(turn) : 0),
-          y + (vert ? 0 : off * cos(turn)),
-          C * ratio(i),
-          C,
-          {
-            z: z + off * sin(turn),
-            ry: vert ? turn : 0,
-            rx: vert ? 0 : turn,
-            mx: vert && back,
-            my: !vert && back,
-            alpha: 1 - s["Depth fade"] * clamp(0.5 - depth / (2 * s.Radius)),
-          },
-        );
+        const w = bladesInWorld ? C : C * ratio(i);
+        const index = s.presetId === "Carousel 3D 16" && n === 12 ? i % 6 : i;
+        card(index, x, y, w, w / ratio(index), {
+          depth: bladesInWorld,
+          z,
+          ry: vert ? turn : 0,
+          rx: vert ? 0 : turn,
+          mx:
+            (vert || bladesInWorld) &&
+            back !== (bladesInWorld && s["Blade twist"] === 180),
+          my: bladesInWorld ? s["Blade twist"] === 180 : !vert && back,
+          [bladesInWorld ? "light" : "alpha"]:
+            1 - s["Depth fade"] * clamp(0.5 - depth / (2 * s.Radius)),
+        });
       }
       break;
     }
@@ -252,13 +269,16 @@ export function motion(s, context) {
       break;
     }
     case "Wheel": {
-      const q = step(u * n, s);
-      for (let i = 0; i < n; i++) {
-        const a = (tau * (i + q * sign)) / n,
+      const count = s["Repeat images"] ? n * 2 : n,
+        q = step(u * n, s);
+      if (s["Backdrop image"])
+        card(mod(Math.round(-q * sign), n), 0, 0, W, H, { light: 0.55 });
+      for (let i = 0; i < count; i++) {
+        const a = (tau * (i + q * sign)) / count,
           r = s["Wheel radius"],
           focus = clamp(1 - abs(mod(a / tau + 0.5) - 0.5) * n);
         const w = s["Thumb size"] * (1 + focus * (s["Top thumb scale"] - 1));
-        card(i, r * sin(a), -r * cos(a), w, w / ratio(i), {
+        card(i % n, r * sin(a), -r * cos(a), w, w / ratio(i % n), {
           rz: s["Thumbs follow the wheel"] ? a : 0,
           alpha: 1 - (s["Fade at the bottom"] * (1 - cos(a))) / 2,
         });
@@ -410,15 +430,24 @@ export function motion(s, context) {
     case "Flicker": {
       const q = (s.Pacing === "Equal" ? u : ease(u, s)) * s.Cuts,
         i = floor(q),
-        f = mod(q),
+        f =
+          s.presetId === "Flicker 01"
+            ? mod(q)
+            : mod(ease(mod(q + 0.5), s) + 0.5),
         d = s["Drift direction"];
-      const size = s.Size / 100,
+      const scale =
+        s.Change === "Scale"
+          ? 1 +
+            ((f - 0.5) *
+              (s["Scale direction"] === "Reverse" ? -1 : 1) *
+              (s["Scale amount"] ?? s["Drift amount"])) /
+              100
+          : 1;
+      const size = (s.Size / 100) * scale,
         drift = s.Change === "Drift" ? (f - 0.5) * s["Drift amount"] * 0.01 : 0;
       const dx = (d === "Right" ? 1 : d === "Left" ? -1 : 0) * drift,
         dy = (d === "Down" ? 1 : d === "Up" ? -1 : 0) * drift;
-      card(i, dx * W, dy * H, W * size, H * size, {
-        zoom: s.Change === "Scale" ? 1 + (f * s["Drift amount"]) / 100 : 1,
-      });
+      card(i, dx * W, dy * H, W * size, H * size);
       break;
     }
     case "Gravity":

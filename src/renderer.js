@@ -96,7 +96,7 @@ const vertexShader = `
 uniform vec3 origin,angles,rig;
 uniform vec2 size,viewport,shift;
 uniform vec4 curl;
-uniform float focal,magnify;
+uniform float focal,magnify,layerBias;
 uniform vec2 bounds;
 varying vec2 v;varying float light;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
@@ -151,7 +151,7 @@ void main(){
  }
  p.yz=rot(rig.x)*p.yz;p.xz=rot(rig.y)*p.xz;p.xy=rot(rig.z)*p.xy;
  float w=(focal-p.z)/focal;
- gl_Position=vec4((p.xy*magnify+w*shift)*vec2(2.,-2.)/viewport,0.,w);
+ gl_Position=vec4((p.xy*magnify+w*shift)*vec2(2.,-2.)/viewport,w-.01-layerBias*w,w);
 }`;
 const fragmentShader = `
 uniform sampler2D picture;
@@ -199,6 +199,7 @@ void main(){
  }
  if(blur>0.){vec2 z=blur/size; c=(c+texture2D(picture,uv+z)+texture2D(picture,uv-z)+texture2D(picture,uv+vec2(-z.x,z.y))+texture2D(picture,uv+vec2(z.x,-z.y)))*.2;}
  if(wire>0.){vec2 b=abs(fract(v*grid-.5)-.5)/max(fwidth(v*grid),vec2(.0001));float line=1.-smoothstep(.25,1.,min(b.x,b.y));c.rgb=mix(c.rgb,wireColor,line*wire);c.a=max(c.a,line*wire);}
+ if(c.a*alpha*opacity<.001)discard;
  gl_FragColor=vec4(c.rgb*light*shade,c.a*alpha*opacity*(reflecting>0.?1.-smoothstep(0.,.76,v.y):1.));
 }`;
 const renderer = new T.WebGLRenderer({
@@ -218,7 +219,7 @@ let used = 0;
 function mesh() {
   if (!pool[used]) {
     const uniforms = Object.fromEntries(
-      "origin angles rig size viewport shift curl focal bounds picture fit flip radius opacity shade reflecting wire grid wireColor blur cut magnify mask feather pan reveal crop"
+      "origin angles rig size viewport shift curl focal bounds picture fit flip radius opacity shade reflecting wire grid wireColor blur cut magnify mask feather pan reveal crop layerBias"
         .split(" ")
         .map((k) => [k, { value: 0 }]),
     );
@@ -244,7 +245,7 @@ function mesh() {
 }
 const target = new T.WebGLRenderTarget(1, 1, {
   samples: 4,
-  depthBuffer: false,
+  depthBuffer: true,
 });
 const post = new T.Scene();
 const uniforms = Object.fromEntries(
@@ -407,6 +408,8 @@ function render(s, t, w, h, playing, aspect) {
     } else if (!el.naturalWidth) return;
     let m = mesh();
     m.visible = true;
+    // 交叉的叶片和曲面逐像素判断前后关系，透明遮罩仍使用画家顺序。
+    m.material.depthWrite = m.material.depthTest = !!o.depth;
     m.geometry =
       o.curl?.[0] === 5
         ? rollY
@@ -425,6 +428,8 @@ function render(s, t, w, h, playing, aspect) {
         height) /
       width;
     const values = {
+      // 同面叶片用稳定编号破除深度相等，防止循环边界闪动。
+      layerBias: o.depth ? mod(i, 64) * 0.000001 : 0,
       origin: [x, y, o.z || 0],
       angles: [o.rx || 0, o.ry || 0, o.rz || 0],
       rig,
@@ -464,6 +469,7 @@ function render(s, t, w, h, playing, aspect) {
   switch (s.name) {
     default:
       motion(s, {
+        phase: mod((t + s.Offset) / s.Duration),
         W,
         H,
         u,

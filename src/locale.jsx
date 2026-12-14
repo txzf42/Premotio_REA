@@ -10,6 +10,9 @@ import { catalog } from "./model";
 
 // 内部参数名和预设编号保持稳定，翻译仅用于显示和搜索。
 const families = {
+  Tour: "环游",
+  Ripple: "波纹",
+  Orbit: "环绕",
   Collage: "拼贴",
   Mosaic: "马赛克",
   Flyby: "飞掠",

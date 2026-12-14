@@ -14,7 +14,7 @@ Select **中** or **EN** in the top bar. On first use the studio follows your br
 
 Open **Projects** or choose **Open recent** in the project menu. Search by name, start a new project, or use **…** on a card to rename, duplicate or delete it. Each card shows when it was edited, its shot count and aspect ratio. [View the project panel in Chinese](previews/projects-zh.png)
 
-- Each project gets the same 180 built-in presets grouped into 32 families. Saved presets and favorites are shared within this browser and site. Click **All** to clear filters and search.
+- Each project gets the same 250 built-in presets grouped into 35 families. Saved presets and favorites are shared within this browser and site. Click **All** to clear filters and search.
 - **UI picks** and the numbered batches are optional filters. Demo links load a timeline and create a separate project on the first edit.
 - Projects keep their own shot settings, media order and aspect ratio. Copies reference the same files and can be edited independently. **Media** lists locally imported pictures and videos. Sample artwork appears in the shot. Switching projects resets undo history. Reloading restores the last opened saved project.
 
@@ -32,14 +32,15 @@ A package includes canvas settings, frame rate, shots, effects, transitions, tex
 
 Source code, sample assets, tests, documentation and screenshots are tracked. Projects, imported media and language preferences stay in browser storage. Local video previews under `previews/` are excluded from the repository. Open the demo sequences in the running editor for live previews.
 
-Run `npm test` with Chrome installed to check project switching, recovery, media reuse, both languages, persistence, search, responsive layouts and all 180 presets.
+Run `npm test` with Chrome installed to check project switching, recovery, media reuse, both languages, persistence, search, responsive layouts and all 250 presets.
 
-## 180 editable presets
+## 250 editable presets
 
-The first three batches cover 32 families across all nine categories. See the [plan](复刻计划.md), [second batch comparison](第二批对照.csv) and [ranked list](复刻排期.csv).
+The first four batches cover 35 families across all nine categories. See the [plan](复刻计划.md), [second batch comparison](第二批对照.csv) and [ranked list](复刻排期.csv).
 
 **Reset one parameter.** Click the [purple dot](previews/reset-dot.png) beside a modified control to restore its initial value. Setting the original value manually also clears the dot. Undo restores the edit. Curve points and trim endpoints reset as groups. Resetting duration clears a trim that would leave no playable interval.
 
+- [Fourth batch, 181–250](http://127.0.0.1:5180/?demo=fourth) · [Measurements](第四批对照.csv). Tour layouts and some Carousel 3D reverse faces still differ.
 - [Third batch, 101–180](http://127.0.0.1:5180/?demo=third) · [Measurements](第三批对照.csv). Collage depth and randomized tile timing still differ.
 - [Second batch, 51–100](http://127.0.0.1:5180/?demo=second) · [25-second overview](previews/second-50.mp4) · [Editor screenshot](previews/workspace-100.png). Select 51–100 in the library for this 623.7-second collection.
 - [First 100 in sequence](http://127.0.0.1:5180/?demo=100) · [50-second overview](previews/library-100.mp4). The full timeline lasts 1,230.35 seconds. The overview shows ten presets per page for five seconds each at 60 fps.
@@ -82,7 +83,7 @@ The reference timeline and local renderer were matched by frame number for 363 p
 
 Vertical Roll was checked over 960 frames at each of six aspect ratios. Initial content bounds differed by at most one pixel from the reference. Manual offsets and forced card ratios can still crop media. Saved projects retain their curves. Reapply Deck to use the new default easing.
 
-With Chrome installed, run `node tests/motion.mjs` to check all 180 loops, preset selection, individual reset and undo, six aspect ratios including 72 extra samples for each preset after the first 50, the UI shortlist, Chinese search and 3,840 frames of marked gradient cards across both scroll axes and six aspect ratios. The test runs locally on a separate port.
+With Chrome installed, run `node tests/motion.mjs` to check all 250 loops, preset selection, individual reset and undo, six aspect ratios including 72 extra samples for each preset after the first 50, the UI shortlist, Chinese search and 3,840 frames of marked gradient cards across both scroll axes and six aspect ratios. The test runs locally on a separate port.
 
 
 ## Second batch comparison

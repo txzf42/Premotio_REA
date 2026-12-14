@@ -195,6 +195,7 @@ export function ring(s, { u, n, sign, view, ratio, card }) {
       z,
       rx: vertical ? -a : 0,
       ry: vertical ? 0 : -a,
+      depth: s.Surface!=="Cylinder",
       mx: s["Mirror media"],
       light: 1 - s["Depth fade"] * clamp((1 - depth / r) / 2),
       curl: s.Surface === "Cylinder" ? [vertical ? 5 : 2, r, 0, 0] : null,

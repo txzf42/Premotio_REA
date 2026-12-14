@@ -14,8 +14,8 @@ export const categories = {
   Decks: ["Stack", "Deck", "Snap", "Bloom", "Magazine"],
   Rows: ["Marquee", "Roll", "Filmstrip", "Film", "Trail", "Tunnel", "Flex"],
   Reveals: ["Wipe", "Scale", "Flicker"],
-  Rings: ["Ring", "Wheel"],
-  Flips: ["Spin", "Flip"],
+  Rings: ["Ring", "Wheel", "Tour", "Orbit"],
+  Flips: ["Spin", "Flip", "Ripple"],
   Fields: ["Parallax"],
   Physics: ["Gravity"],
 };
@@ -76,6 +76,24 @@ export const transitions = [
 const shifts = "Shift X|Shift Y",
   rotations = "Rotate X|Rotate Y|Rotate Z|" + shifts;
 export const sections = {
+  Tour: [
+    "Count|Card size|Corner radius|Room width|Room depth|Seed",
+    "Direction|Stops (0 = every card)",
+    "Camera path|Pull back|Circle radius|Camera height|Perspective|" + shifts,
+    "Depth fade",
+  ],
+  Ripple: [
+    "Flip axis|Count|Columns|Card size|Gap X|Gap Y|Corner radius|Lift",
+    "Wave|Turns per loop",
+    shifts,
+    "Edge-on fade",
+  ],
+  Orbit: [
+    "Facing|Count|Radius|Card size|Corner radius|Solo card",
+    "Motion|Direction",
+    "Tilt|Roll|Perspective|" + rotations,
+    "Depth fade",
+  ],
   Collage: [
     "Gap|Corner radius|Seed",
     "Depth in flight",
@@ -155,10 +173,10 @@ export const sections = {
     shifts,
   ],
   Wheel: [
-    "Count|Wheel radius|Thumb size|Corner radius|Top thumb scale",
+    "Count|Repeat images|Wheel radius|Thumb size|Corner radius|Top thumb scale",
     "Direction|Thumbs follow the wheel",
     shifts,
-    "Fade at the bottom",
+    "Fade at the bottom|Backdrop image",
   ],
   Flip: [
     "Count|Visible|Card size|Gap|Corner radius",
@@ -190,7 +208,7 @@ export const sections = {
   ],
   Flicker: [
     "Cuts|Size|Corner radius",
-    "Change|Pacing|Drift amount|Drift direction",
+    "Change|Pacing|Drift amount|Drift direction|Scale direction|Scale amount",
     shifts,
   ],
   Gravity: [
@@ -257,6 +275,11 @@ export const sections = {
   ],
 };
 export const options = {
+  "Camera path": ["Walk", "Circle"],
+  "Flip axis": ["X", "Y"],
+  Wave: ["Diagonal", "Col", "Row", "Index"],
+  Facing: ["Camera", "Outward"],
+  "Scale direction": ["Forward", "Reverse"],
   Order: ["Row", "Random"],
   "Strip runs": ["Horizontal", "Vertical"],
   Layout: ["Hero-left", "Hero-right", "Hero-top", "Hero-bottom"],
