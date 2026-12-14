@@ -1,0 +1,12 @@
+<evaluation>
+  <qa_pair><question>通过检索「纵向卷轴」并查询对应模板参数，确认默认卡片尺寸，回答数值。</question><answer>900</answer></qa_pair>
+  <qa_pair><question>查找「横向画廊」并确认其默认缓动，回答内部曲线名。</question><answer>power1.inOut</answer></qa_pair>
+  <qa_pair><question>从「水平擦入」和「底栏推屏」的参数表确定较长者比短者多几秒，只给数值。</question><answer>5.15</answer></qa_pair>
+  <qa_pair><question>分别检索「相邻巡览」和「横向画廊」，默认卡片尺寸相差多少？</question><answer>40.2</answer></qa_pair>
+  <qa_pair><question>检索「底栏推屏」并从参数表确认默认缓动，回答内部曲线名。</question><answer>expo.inOut</answer></qa_pair>
+  <qa_pair><question>对比「主次分屏」与「居中上滑」，哪一个默认时长短？回答完整模板编号。</question><answer>Bento 01</answer></qa_pair>
+  <qa_pair><question>检索「倾斜三列」与「横向画廊」，默认卡片数合计多少？</question><answer>13</answer></qa_pair>
+  <qa_pair><question>检索「扭转环带」并查询其参数，默认卡片数比「居中上滑」多多少？</question><answer>4</answer></qa_pair>
+  <qa_pair><question>将「纸页风暴」与「相邻巡览」的默认时长相加，按每秒 30 帧合计多少帧？</question><answer>900</answer></qa_pair>
+  <qa_pair><question>检索「居中上滑」并核实参数表中默认卡片尺寸，回答数值。</question><answer>568</answer></qa_pair>
+</evaluation>

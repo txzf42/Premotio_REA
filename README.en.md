@@ -4,6 +4,10 @@
 
 On macOS, double-click `启动工作台.command`. Keep the terminal window open. Alternatively install with `npm ci`, run `npm run dev -- --host 127.0.0.1 --port 5180`, and build with `npm run build`. Use a modern Chromium browser with WebGL 2 and WebCodecs.
 
+## Personal motion assistant
+
+See the [local MCP guide](mcp/README.en.md) to use all 313 presets, revise shots, preview frames, render videos and import self-contained archives back into the studio. The assistant runs locally and independently of the hosted trial.
+
 ## Language
 
 Select **中** or **EN** in the top bar. On first use the studio follows your browser language, then remembers your choice locally. Switching preserves edits, custom names, media, text layers and motion values. Search works across languages, including “横向弧墙”, “Wall 01” and “Side arc”.
