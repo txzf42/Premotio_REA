@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "package:mac": "node mac/package.mjs",
+    "test:mac": "node mac/test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

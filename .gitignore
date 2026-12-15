@@ -11,3 +11,5 @@ previews/*.mp4
 *.key
 test-results/
 playwright-report/
+# 同事安装包，单独交付，不随源码提交
+/mcp/packages/
